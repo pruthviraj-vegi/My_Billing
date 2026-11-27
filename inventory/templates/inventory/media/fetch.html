@@ -26,65 +26,81 @@
              data-media-type="{{ media.media_type }}"
              data-file-size="{{ media.file_size_display }}"
              data-thumbnail="{{ media.gallery_url }}"
-             data-original="{{ media.original_url }}"
-             tabindex="0"
-             role="button"
-             aria-label="{{ media.variant.product.brand }} - {{ media.variant.product.name }}">
+             data-original="{{ media.original_url }}">
 
-        <!-- Hero Media Container (Big Image & Floating Controls) -->
+        <!-- Hero Media Stage -->
         <div class="gallery-card-image-box">
-            <!-- Floating Top Badges & Actions -->
             <div class="card-overlay-top">
                 {% if media.variant.discount_percentage > 0 %}
                     <span class="card-discount-badge" title="{{ media.variant.discount_percentage|floatformat:0 }}% Off">
-                        {{ media.variant.discount_percentage|floatformat:0 }}%
+                        -{{ media.variant.discount_percentage|floatformat:0 }}%
                     </span>
-                {% else %}
-                    <span></span>
                 {% endif %}
 
                 <div class="card-overlay-actions">
-                    <!-- Expand Action Button -->
                     <button type="button"
                             class="card-action-icon-btn card-expand-btn"
-                            title="Expand & Inspect Image"
+                            title="Expand &amp; Inspect Image"
                             aria-label="Expand image">
-                        <i class="fas fa-expand"></i>
+                        <i class="fas fa-expand-alt"></i>
                     </button>
-                    <!-- Edit/Profile Action Button -->
                     <a href="{% url 'inventory_variant:details' media.variant.id %}"
                        class="card-action-icon-btn"
-                       title="Edit / Open Variant Details"
-                       onclick="event.stopPropagation();"
+                       title="Open Variant Details"
                        aria-label="Open Variant">
                         <i class="fas fa-pen"></i>
                     </a>
                 </div>
             </div>
 
+            <button type="button"
+                    class="gallery-card-trigger"
+                    aria-label="Inspect {{ media.variant.product.brand }} {{ media.variant.product.name }}">
+                {% if media.is_video %}
+                    <video src="{{ media.gallery_url }}"
+                           class="gallery-card-img"
+                           muted
+                           preload="metadata"
+                           playsinline></video>
+                {% else %}
+                    <img src="{{ media.gallery_url }}"
+                         alt="{{ media.alt_text|default:media.variant.product.name|default:'Product Photo' }}"
+                         class="gallery-card-img"
+                         loading="lazy"
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+                    <div class="gallery-img-fallback" style="display:none;">
+                        <i class="fas fa-tshirt fallback-icon"></i>
+                        <span class="fallback-text">Photo Not Available</span>
+                    </div>
+                {% endif %}
+            </button>
+
             {% if media.is_video %}
-                <video src="{{ media.gallery_url }}"
-                       class="gallery-card-img"
-                       muted
-                       preload="metadata"
-                       playsinline></video>
                 <span class="card-video-pill"><i class="fas fa-play"></i> Video</span>
-            {% else %}
-                <img src="{{ media.gallery_url }}"
-                     alt="{{ media.alt_text|default:media.variant.product.name|default:'Product Photo' }}"
-                     class="gallery-card-img"
-                     loading="lazy"
-                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-                <div class="gallery-img-fallback" style="display:none;">
-                    <i class="fas fa-shirt fallback-icon"></i>
-                    <span class="fallback-text">Photo Not Available</span>
-                </div>
             {% endif %}
         </div>
 
-        <!-- Two Lines of Details Below -->
+        <!-- Scannable Card Footer -->
         <div class="gallery-card-footer">
-            <!-- Line 1: Name -->
+            <div class="gallery-card-brand-row">
+                <span class="gallery-card-brand">
+                    {{ media.variant.product.brand|default:'Catalog' }}
+                </span>
+                {% if media.variant.quantity == 0 %}
+                    <span class="gallery-card-stock-dot" title="Out of stock">
+                        <span class="badge-dot dot-out"></span> Out
+                    </span>
+                {% elif media.variant.quantity <= 5 %}
+                    <span class="gallery-card-stock-dot" title="Low stock">
+                        <span class="badge-dot dot-low"></span> {{ media.variant.quantity|floatformat:0 }} left
+                    </span>
+                {% else %}
+                    <span class="gallery-card-stock-dot" title="In stock">
+                        <span class="badge-dot dot-in"></span> {{ media.variant.quantity|floatformat:0 }}
+                    </span>
+                {% endif %}
+            </div>
+
             <h3 class="gallery-card-title" title="{{ media.variant.product.brand }} - {{ media.variant.product.name }}">
                 {% if media.variant.product.name and media.variant.product.name != '-' %}
                     {{ media.variant.product.name }}
@@ -92,16 +108,21 @@
                     {{ media.variant.product.brand|default:'Garment' }}
                 {% endif %}
             </h3>
-            <!-- Line 2: SKU (left) & Price (right) -->
+
             <div class="gallery-card-meta-row">
                 <span class="gallery-card-sku" title="Barcode / SKU: {{ media.variant.barcode }}">
-                    {{ media.variant.barcode|default:media.variant.product.brand|default:'-' }}
+                    {% if media.variant.size or media.variant.color %}
+                        {{ media.variant.size.name|default:'' }}{% if media.variant.size and media.variant.color %} · {% endif %}{{ media.variant.color.name|default:'' }}
+                    {% else %}
+                        {{ media.variant.barcode|default:media.variant.product.brand|default:'-' }}
+                    {% endif %}
                 </span>
-                {% if media.variant.final_price %}
-                    <span class="gallery-card-price">
-                        {{ media.variant.final_price|currency }}
-                    </span>
-                {% endif %}
+                <span class="gallery-card-pricing">
+                    {% if media.variant.discount_percentage > 0 and media.variant.mrp %}
+                        <span class="gallery-card-mrp">{{ media.variant.mrp|currency }}</span>
+                    {% endif %}
+                    <span class="gallery-card-price">{{ media.variant.final_price|currency }}</span>
+                </span>
             </div>
         </div>
     </article>
@@ -110,14 +131,14 @@
 {% else %}
 <div class="gallery-empty-state">
     <div class="empty-icon-wrapper">
-        <i class="fas fa-photo-film"></i>
+        <i class="fas fa-images"></i>
     </div>
     <h3 class="empty-title">No Media Found</h3>
     <p class="empty-description">
         No photographed items match your search or filter criteria.
     </p>
     <button type="button" class="btn btn-outline-primary btn-sm reset-filters-action" id="resetGalleryFiltersBtn">
-        <i class="fas fa-arrow-rotate-left"></i> Reset Filters
+        <i class="fas fa-undo"></i> Reset Filters
     </button>
 </div>
 {% endif %}

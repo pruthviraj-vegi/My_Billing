@@ -18,6 +18,22 @@
             </span>
         </div>
         <div class="page-actions d-flex align-items-center gap-2">
+            <div class="view-density-group" role="group" aria-label="Gallery layout density">
+                <button type="button"
+                        class="view-density-btn active"
+                        data-view="lookbook"
+                        title="Lookbook Grid"
+                        aria-label="Lookbook Grid">
+                    <i class="fas fa-th-large"></i>
+                </button>
+                <button type="button"
+                        class="view-density-btn"
+                        data-view="compact"
+                        title="Compact Grid"
+                        aria-label="Compact Grid">
+                    <i class="fas fa-th"></i>
+                </button>
+            </div>
             <button type="button" class="btn btn-secondary btn-sm" id="refreshGalleryBtn">
                 <i class="fas fa-sync-alt"></i>
                 Refresh
@@ -26,8 +42,7 @@
     </div>
 
     <!-- ── Search & Filter Section with Inline Breadcrumbs ── -->
-    <div class="search-filter-section mb-3">
-        <!-- Inline Breadcrumbs -->
+    <div class="search-filter-section mb-2">
         <nav class="breadcrumb-inline" aria-label="breadcrumb">
             <a href="{% url 'inventory_products:home' %}" class="breadcrumb-item">Inventory</a>
             <span class="breadcrumb-separator">/</span>
@@ -40,13 +55,13 @@
                 <input type="search"
                        name="search"
                        class="search-input"
-                       placeholder="Search products by brand, name, or SKU..."
+                       placeholder="Search products by brand, name, color, size, or barcode..."
                        id="mediaSearchInput"
                        autocomplete="off"
                        autofocus>
             </div>
             {% if categories %}
-            <select name="category" class="filter-select" id="categoryFilter">
+            <select name="category" class="filter-select" id="categoryFilter" aria-label="Filter by category">
                 <option value="all">All Categories</option>
                 {% for category in categories %}
                     <option value="{{ category.cat_id }}">{{ category.cat_name }} ({{ category.media_count }})</option>
@@ -58,6 +73,51 @@
                 Search
             </button>
         </form>
+    </div>
+
+    <!-- ── Quick Filter Chips & Sort Bar ── -->
+    <div class="gallery-quick-bar">
+        <div class="gallery-chips-scroll" role="toolbar" aria-label="Quick media filters">
+            <button type="button" class="gallery-filter-chip active" data-filter-group="stock" data-value="all">
+                All Stock <span class="chip-count">{{ stats.variants_count }}</span>
+            </button>
+            <button type="button" class="gallery-filter-chip" data-filter-group="stock" data-value="in_stock">
+                <span class="badge-dot dot-in"></span> In Stock <span class="chip-count">{{ stats.in_stock_count }}</span>
+            </button>
+            <button type="button" class="gallery-filter-chip" data-filter-group="stock" data-value="low_stock">
+                <span class="badge-dot dot-low"></span> Low <span class="chip-count">{{ stats.low_stock_count }}</span>
+            </button>
+            <button type="button" class="gallery-filter-chip" data-filter-group="stock" data-value="out_of_stock">
+                <span class="badge-dot dot-out"></span> Out <span class="chip-count">{{ stats.out_of_stock_count }}</span>
+            </button>
+
+            <span class="gallery-chip-divider" aria-hidden="true"></span>
+
+            <button type="button" class="gallery-filter-chip" data-filter-group="media_type" data-value="IMAGE">
+                <i class="fas fa-image"></i> Photos <span class="chip-count">{{ stats.images_count }}</span>
+            </button>
+            <button type="button" class="gallery-filter-chip" data-filter-group="media_type" data-value="VIDEO">
+                <i class="fas fa-video"></i> Videos <span class="chip-count">{{ stats.videos_count }}</span>
+            </button>
+
+            <span class="gallery-chip-divider" aria-hidden="true"></span>
+
+            <button type="button" class="gallery-filter-chip" id="onSaleToggleBtn" aria-pressed="false">
+                <i class="fas fa-tag"></i> On Sale <span class="chip-count">{{ stats.on_sale_count }}</span>
+            </button>
+        </div>
+
+        <div class="gallery-sort-wrap">
+            <label for="sortFilter" class="gallery-sort-label">Sort:</label>
+            <select name="sort" class="filter-select" id="sortFilter" aria-label="Sort media">
+                <option value="newest">Newest First</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="discount_desc">Highest Discount</option>
+                <option value="stock_desc">Highest Stock</option>
+                <option value="name_asc">Brand: A to Z</option>
+            </select>
+        </div>
     </div>
 
     <!-- ── Main Gallery Content Viewport ── -->
@@ -79,102 +139,99 @@
     <!-- ── Pagination Row ── -->
     <div id="galleryPagination" class="pagination-wrapper mt-3" style="display:none;"></div>
 
-    <!-- ── Studio Lightbox & Quick View Modal ── -->
-    <div class="studio-modal-overlay" id="studioModal" role="dialog" aria-modal="true" aria-hidden="true">
-        <div class="studio-modal-box">
-            <!-- Close Button -->
-            <button type="button" class="studio-close-btn" id="studioCloseBtn" aria-label="Close modal">
-                <i class="fas fa-times"></i>
-            </button>
+    <!-- ── Native Studio Lightbox & Quick View Dialog ── -->
+    <dialog class="studio-dialog" id="studioModal" closedby="any" aria-labelledby="studioTitle">
+        <!-- Left Inspection Canvas -->
+        <div class="studio-image-canvas" id="studioCanvas">
+            <div class="studio-zoom-hint" id="studioZoomHint">
+                <i class="fas fa-search-plus"></i> Click to zoom
+            </div>
 
-            <!-- Navigation Chevrons -->
             <button type="button" class="studio-nav-arrow studio-nav-prev" id="studioPrevBtn" aria-label="Previous item">
                 <i class="fas fa-chevron-left"></i>
             </button>
+
+            <div class="studio-image-container" id="studioMediaContainer">
+                <img src="" alt="" class="studio-main-img" id="studioMainImg">
+            </div>
+
             <button type="button" class="studio-nav-arrow studio-nav-next" id="studioNextBtn" aria-label="Next item">
                 <i class="fas fa-chevron-right"></i>
             </button>
 
-            <!-- Left Inspection Canvas -->
-            <div class="studio-image-canvas" id="studioCanvas">
-                <div class="studio-zoom-hint">
-                    <i class="fas fa-magnifying-glass-plus"></i> Hover to inspect
-                </div>
-                <div class="studio-image-container" id="studioMediaContainer">
-                    <img src="" alt="" class="studio-main-img" id="studioMainImg">
-                </div>
-                <div class="studio-media-counter" id="studioCounter">1 / 1</div>
+            <div class="studio-media-counter" id="studioCounter">1 / 1</div>
+        </div>
+
+        <!-- Right Spec Sidebar -->
+        <div class="studio-spec-sidebar">
+            <div class="studio-sidebar-topbar">
+                <div class="studio-brand-eyebrow" id="studioBrand">BRAND</div>
+                <button type="button" class="studio-close-btn" id="studioCloseBtn" aria-label="Close modal">
+                    <i class="fas fa-times"></i>
+                </button>
             </div>
 
-            <!-- Right Spec Sidebar (Flowing Modern Design) -->
-            <div class="studio-spec-sidebar">
-                <!-- Header Flow: Brand, Title, Meta -->
-                <div class="studio-header-flow">
-                    <div class="studio-brand-eyebrow" id="studioBrand">BRAND</div>
-                    <h2 class="studio-product-title" id="studioTitle">Garment Name</h2>
+            <div class="studio-header-flow">
+                <h1 class="studio-product-title" id="studioTitle">Garment Name</h1>
 
-                    <div class="studio-meta-flow">
-                        <div class="studio-sku-chip" id="studioSkuChip" title="Click to copy barcode">
-                            <i class="fas fa-barcode"></i>
-                            <span id="studioBarcodeText">SKU-000</span>
-                            <i class="fas fa-copy ms-1 text-muted" id="studioCopyIcon"></i>
-                        </div>
-                        <span class="card-status-badge badge-instock" id="studioStockBadge">
-                            <span class="badge-dot dot-in"></span> In Stock
-                        </span>
-                        <span class="card-discount-badge" id="studioDiscountPill" style="display:none;">20% OFF</span>
+                <div class="studio-meta-flow">
+                    <button type="button" class="studio-sku-chip" id="studioSkuChip" title="Click to copy barcode">
+                        <i class="fas fa-barcode"></i>
+                        <span id="studioBarcodeText">SKU-000</span>
+                        <i class="fas fa-copy ms-1 text-muted" id="studioCopyIcon"></i>
+                    </button>
+                    <span class="card-status-badge badge-instock" id="studioStockBadge">
+                        <span class="badge-dot dot-in"></span> In Stock
+                    </span>
+                    <span class="card-discount-badge" id="studioDiscountPill" style="display:none;">20% OFF</span>
+                </div>
+            </div>
+
+            <div class="studio-price-flow">
+                <div class="studio-price-row">
+                    <span class="studio-selling-price" id="studioSellingPrice">0.00</span>
+                    <span class="studio-mrp-crossed" id="studioMrpCrossed">MRP 0.00</span>
+                    <span class="studio-savings-badge" id="studioSavingsBadge">0% Off</span>
+                </div>
+                <div class="studio-stock-line" id="studioStockDetails">
+                    Available: <strong>0 units</strong>
+                </div>
+            </div>
+
+            <div class="studio-flow-divider"></div>
+
+            <div class="studio-attributes-section">
+                <span class="studio-attributes-title">Attributes &amp; Specs</span>
+                <div class="studio-pills-flow">
+                    <div class="studio-flow-pill">
+                        <span class="flow-pill-label">Category</span>
+                        <span class="flow-pill-value" id="studioCategory">-</span>
+                    </div>
+                    <div class="studio-flow-pill">
+                        <span class="flow-pill-label">Fabric</span>
+                        <span class="flow-pill-value" id="studioMaterial">-</span>
+                    </div>
+                    <div class="studio-flow-pill">
+                        <span class="flow-pill-label">Color</span>
+                        <span class="flow-pill-value" id="studioColor">-</span>
+                    </div>
+                    <div class="studio-flow-pill">
+                        <span class="flow-pill-label">Size</span>
+                        <span class="flow-pill-value" id="studioSize">-</span>
                     </div>
                 </div>
+            </div>
 
-                <!-- Seamless Pricing Flow (No Rigid Boxes) -->
-                <div class="studio-price-flow">
-                    <div class="studio-price-row">
-                        <span class="studio-selling-price" id="studioSellingPrice">0.00</span>
-                        <span class="studio-mrp-crossed" id="studioMrpCrossed">MRP 0.00</span>
-                        <span class="studio-savings-badge" id="studioSavingsBadge">Save 0.00</span>
-                    </div>
-                    <div class="studio-stock-line" id="studioStockDetails">
-                        Available: <strong>0 units</strong>
-                    </div>
-                </div>
-
-                <div class="studio-flow-divider"></div>
-
-                <!-- Attributes Flow (Fluid Modern Pills instead of Table Grid) -->
-                <div class="studio-attributes-section">
-                    <span class="studio-attributes-title">Attributes &amp; Specs</span>
-                    <div class="studio-pills-flow">
-                        <div class="studio-flow-pill">
-                            <span class="flow-pill-label">Category</span>
-                            <span class="flow-pill-value" id="studioCategory">-</span>
-                        </div>
-                        <div class="studio-flow-pill">
-                            <span class="flow-pill-label">Fabric</span>
-                            <span class="flow-pill-value" id="studioMaterial">-</span>
-                        </div>
-                        <div class="studio-flow-pill">
-                            <span class="flow-pill-label">Color</span>
-                            <span class="flow-pill-value" id="studioColor">-</span>
-                        </div>
-                        <div class="studio-flow-pill">
-                            <span class="flow-pill-label">Size</span>
-                            <span class="flow-pill-value" id="studioSize">-</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Modern Flowing Footer Actions -->
-                <div class="studio-footer-flow">
-                    <a href="#" class="studio-btn-secondary" id="studioDownloadBtn" target="_blank" download>
-                        <i class="fas fa-download"></i> Download Image
-                    </a>
-                    <a href="#" class="studio-btn-primary" id="studioVariantLink">
-                        View Variant Details <i class="fas fa-arrow-right"></i>
-                    </a>
-                </div>
+            <div class="studio-footer-flow">
+                <a href="#" class="studio-btn-secondary" id="studioDownloadBtn" target="_blank" download>
+                    <i class="fas fa-download"></i> Download
+                </a>
+                <a href="#" class="studio-btn-primary" id="studioVariantLink">
+                    View Variant Details <i class="fas fa-arrow-right"></i>
+                </a>
             </div>
         </div>
-    </div>
+    </dialog>
 {% endblock %}
 
 {% block extra_js %}
@@ -198,15 +255,19 @@
     let currentFetchAbort = null;
     let renderedCards = [];
     let currentModalIndex = 0;
+    let isZoomed = false;
 
     // ── DOM References ──
     const searchForm = document.getElementById('searchForm');
     const searchInput = document.getElementById('mediaSearchInput');
     const categoryFilter = document.getElementById('categoryFilter');
+    const sortFilter = document.getElementById('sortFilter');
+    const onSaleToggleBtn = document.getElementById('onSaleToggleBtn');
     const refreshBtn = document.getElementById('refreshGalleryBtn');
     const viewport = document.getElementById('galleryViewport');
     const galleryContent = document.getElementById('galleryContent');
     const paginationWrapper = document.getElementById('galleryPagination');
+    const densityButtons = document.querySelectorAll('.view-density-btn');
 
     // Modal DOM
     const modal = document.getElementById('studioModal');
@@ -214,14 +275,13 @@
     const modalPrevBtn = document.getElementById('studioPrevBtn');
     const modalNextBtn = document.getElementById('studioNextBtn');
     const modalCanvas = document.getElementById('studioCanvas');
+    const modalZoomHint = document.getElementById('studioZoomHint');
     const modalMediaContainer = document.getElementById('studioMediaContainer');
-    const modalMainImg = document.getElementById('studioMainImg');
     const modalCounter = document.getElementById('studioCounter');
     const modalBrand = document.getElementById('studioBrand');
     const modalTitle = document.getElementById('studioTitle');
     const modalSkuChip = document.getElementById('studioSkuChip');
     const modalBarcodeText = document.getElementById('studioBarcodeText');
-    const modalCopyIcon = document.getElementById('studioCopyIcon');
     const modalStockBadge = document.getElementById('studioStockBadge');
     const modalDiscountPill = document.getElementById('studioDiscountPill');
     const modalSellingPrice = document.getElementById('studioSellingPrice');
@@ -235,10 +295,23 @@
     const modalDownloadBtn = document.getElementById('studioDownloadBtn');
     const modalVariantLink = document.getElementById('studioVariantLink');
 
-    // ── Apply Layout Mode ──
-    if (viewport) {
-        viewport.className = 'layout-lookbook';
+    // ── Apply Layout Density Mode ──
+    function applyViewMode(view) {
+        state.view = view === 'compact' ? 'compact' : 'lookbook';
+        localStorage.setItem('mybilling_media_view', state.view);
+        if (viewport) {
+            viewport.className = state.view === 'compact' ? 'layout-compact' : 'layout-lookbook';
+        }
+        densityButtons.forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.view === state.view);
+        });
     }
+
+    applyViewMode(state.view);
+
+    densityButtons.forEach(btn => {
+        btn.addEventListener('click', () => applyViewMode(btn.dataset.view));
+    });
 
     // ── Skeleton Loader Renderer ──
     function showSkeletonLoading() {
@@ -301,7 +374,7 @@
                 <div class="empty-icon-wrapper"><i class="fas fa-exclamation-triangle"></i></div>
                 <h3 class="empty-title">Something went wrong</h3>
                 <p class="empty-description">${message}</p>
-                <button type="button" class="btn btn-outline-primary btn-sm reset-filters-action" onclick="window.location.reload();">
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="window.location.reload();">
                     <i class="fas fa-redo"></i> Reload Page
                 </button>
             </div>`;
@@ -318,7 +391,7 @@
             paginationWrapper.style.display = 'none';
             return;
         }
-        paginationWrapper.style.display = 'flex';
+        paginationWrapper.style.display = 'block';
         paginationWrapper.innerHTML = html;
     }
 
@@ -336,7 +409,7 @@
         });
     }
 
-    // ── Search Input Debounce ──
+    // ── Search & Filter Controls ──
     if (searchInput) {
         searchInput.addEventListener('input', function() {
             const val = this.value.trim();
@@ -348,7 +421,6 @@
         });
     }
 
-    // ── Search Form Submit (Search Button or Enter key) ──
     if (searchForm) {
         searchForm.addEventListener('submit', function(e) {
             e.preventDefault();
@@ -358,7 +430,6 @@
         });
     }
 
-    // ── Category Select Dropdown ──
     if (categoryFilter) {
         categoryFilter.addEventListener('change', function() {
             state.category = this.value;
@@ -366,7 +437,41 @@
         });
     }
 
-    // ── Refresh Button ──
+    if (sortFilter) {
+        sortFilter.addEventListener('change', function() {
+            state.sort = this.value;
+            fetchGallery(true);
+        });
+    }
+
+    // Quick Filter Chips (Stock & Media Type)
+    document.querySelectorAll('.gallery-filter-chip[data-filter-group]').forEach(chip => {
+        chip.addEventListener('click', () => {
+            const group = chip.dataset.filterGroup;
+            const value = chip.dataset.value;
+
+            if (group === 'media_type' && state.media_type === value) {
+                state.media_type = 'all';
+                chip.classList.remove('active');
+            } else {
+                state[group] = value;
+                document.querySelectorAll(`.gallery-filter-chip[data-filter-group="${group}"]`).forEach(c => {
+                    c.classList.toggle('active', c === chip);
+                });
+            }
+            fetchGallery(true);
+        });
+    });
+
+    if (onSaleToggleBtn) {
+        onSaleToggleBtn.addEventListener('click', () => {
+            state.on_sale = !state.on_sale;
+            onSaleToggleBtn.classList.toggle('active', state.on_sale);
+            onSaleToggleBtn.setAttribute('aria-pressed', String(state.on_sale));
+            fetchGallery(true);
+        });
+    }
+
     if (refreshBtn) {
         refreshBtn.addEventListener('click', () => {
             fetchGallery(false);
@@ -378,14 +483,25 @@
         if (e.target.closest('#resetGalleryFiltersBtn') || e.target.closest('.reset-filters-action')) {
             state.search = '';
             state.category = 'all';
+            state.stock = 'all';
+            state.media_type = 'all';
+            state.on_sale = false;
+            state.sort = 'newest';
             state.page = 1;
 
-            if (searchInput) {
-                searchInput.value = '';
+            if (searchInput) searchInput.value = '';
+            if (categoryFilter) categoryFilter.value = 'all';
+            if (sortFilter) sortFilter.value = 'newest';
+            if (onSaleToggleBtn) {
+                onSaleToggleBtn.classList.remove('active');
+                onSaleToggleBtn.setAttribute('aria-pressed', 'false');
             }
-            if (categoryFilter) {
-                categoryFilter.value = 'all';
-            }
+            document.querySelectorAll('.gallery-filter-chip[data-filter-group="stock"]').forEach(c => {
+                c.classList.toggle('active', c.dataset.value === 'all');
+            });
+            document.querySelectorAll('.gallery-filter-chip[data-filter-group="media_type"]').forEach(c => {
+                c.classList.remove('active');
+            });
 
             fetchGallery(true);
         }
@@ -395,55 +511,27 @@
     function copyBarcodeText(barcode, targetElement) {
         if (!barcode) return;
         navigator.clipboard.writeText(barcode).then(() => {
-            const toast = targetElement.querySelector('.sku-copy-toast');
-            if (toast) {
-                toast.classList.add('show');
-                setTimeout(() => toast.classList.remove('show'), 1500);
-            } else {
-                const icon = targetElement.querySelector('i');
-                if (icon) {
-                    const originalClass = icon.className;
-                    icon.className = 'fas fa-check text-success';
-                    setTimeout(() => { icon.className = originalClass; }, 1500);
-                }
+            const icon = targetElement.querySelector('#studioCopyIcon');
+            if (icon) {
+                const originalClass = icon.className;
+                icon.className = 'fas fa-check text-success ms-1';
+                setTimeout(() => { icon.className = originalClass; }, 1500);
             }
         }).catch(() => {});
     }
 
     // ── Card Interaction Delegations ──
     galleryContent.addEventListener('click', (e) => {
-        // Expand button -> open Studio Lightbox Modal
-        if (e.target.closest('.card-expand-btn')) {
-            e.stopPropagation();
-            const card = e.target.closest('.gallery-card');
-            if (card) openStudioModal(card);
+        if (e.target.closest('a.card-action-icon-btn')) {
             return;
         }
-
-        // Edit/Profile link -> allow native link navigation
-        if (e.target.closest('a.card-action-icon-btn')) {
-            return; // Native link navigation to variant profile
-        }
-
-        // Card click (including big image) -> open Studio Lightbox Modal
         const card = e.target.closest('.gallery-card');
         if (card) {
             openStudioModal(card);
         }
     });
 
-    // Keyboard support for cards
-    galleryContent.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            const card = e.target.closest('.gallery-card');
-            if (card && !e.target.closest('a.card-action-icon-btn')) {
-                e.preventDefault();
-                openStudioModal(card);
-            }
-        }
-    });
-
-    // ── Studio Lightbox Modal & Carousel ──
+    // ── Studio Lightbox Modal & Carousel (Native <dialog>) ──
     function collectRenderedCards() {
         renderedCards = Array.from(galleryContent.querySelectorAll('.gallery-card'));
     }
@@ -453,18 +541,34 @@
         currentModalIndex = renderedCards.indexOf(card);
         if (currentModalIndex < 0) currentModalIndex = 0;
         updateStudioModalContent(card);
-        modal.classList.add('active');
-        modal.setAttribute('aria-hidden', 'false');
-        document.body.style.overflow = 'hidden';
+        if (!modal.open) {
+            modal.showModal();
+        }
     }
 
     function closeStudioModal() {
-        modal.classList.remove('active');
-        modal.setAttribute('aria-hidden', 'true');
-        document.body.style.overflow = '';
-        // Stop any playing video
+        if (modal.open) {
+            modal.close();
+        }
+    }
+
+    modal.addEventListener('close', () => {
         const vid = modalMediaContainer.querySelector('video');
         if (vid) vid.pause();
+        resetZoom();
+    });
+
+    // Light-dismiss fallback for browsers without native closedby="any"
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (e) => {
+            const r = modal.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        modal.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+        modal.addEventListener('pointerup', (e) => {
+            if (pressedOutside && outside(e)) closeStudioModal();
+        });
     }
 
     function navigateStudioModal(delta) {
@@ -476,7 +580,18 @@
         }
     }
 
+    function resetZoom() {
+        isZoomed = false;
+        modalCanvas.classList.remove('is-zoomed');
+        const img = modalMediaContainer.querySelector('img');
+        if (img) {
+            img.style.transform = 'scale(1)';
+            img.style.transformOrigin = 'center center';
+        }
+    }
+
     function updateStudioModalContent(card) {
+        resetZoom();
         const d = card.dataset;
         const originalUrl = d.original || d.thumbnail || '';
         const isVideo = d.mediaType === 'VIDEO';
@@ -493,35 +608,34 @@
         const size = d.size || 'Free Size';
         const variantUrl = d.variantUrl || '#';
 
-        // Media container
         if (isVideo) {
+            if (modalZoomHint) modalZoomHint.style.display = 'none';
             modalMediaContainer.innerHTML = `
-                <video src="${originalUrl}" controls autoplay playsinline class="studio-main-img" style="max-height:70vh;"
+                <video src="${originalUrl}" controls autoplay playsinline class="studio-main-img"
                        onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"></video>
-                <div class="gallery-img-fallback studio-fallback" style="display:none; width: 100%; min-height: 280px;">
+                <div class="gallery-img-fallback studio-fallback" style="display:none;">
                     <i class="fas fa-film fallback-icon"></i>
                     <span class="fallback-text">Video Not Available</span>
                 </div>
             `;
         } else {
+            if (modalZoomHint) modalZoomHint.style.display = 'inline-flex';
             modalMediaContainer.innerHTML = `
                 <img src="${originalUrl}" alt="${productName}" class="studio-main-img" id="studioMainImg"
                      onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                <div class="gallery-img-fallback studio-fallback" style="display:none; width: 100%; min-height: 280px;">
-                    <i class="fas fa-shirt fallback-icon"></i>
+                <div class="gallery-img-fallback studio-fallback" style="display:none;">
+                    <i class="fas fa-tshirt fallback-icon"></i>
                     <span class="fallback-text">Photo Not Available</span>
                 </div>
             `;
             setupZoomLens();
         }
 
-        // Header info
         modalBrand.textContent = brand.toUpperCase() + ' COLLECTION';
         modalTitle.textContent = productName;
         modalBarcodeText.textContent = barcode;
         modalSkuChip.dataset.barcode = barcode;
 
-        // Stock status badge
         modalStockBadge.className = 'card-status-badge';
         if (qty === 0) {
             modalStockBadge.classList.add('badge-out');
@@ -534,7 +648,6 @@
             modalStockBadge.innerHTML = `<span class="badge-dot dot-in"></span> ${qty.toFixed(0)} units in stock`;
         }
 
-        // Discount pill
         if (discount > 0) {
             modalDiscountPill.style.display = 'inline-flex';
             modalDiscountPill.textContent = `${discount.toFixed(0)}% OFF`;
@@ -542,7 +655,6 @@
             modalDiscountPill.style.display = 'none';
         }
 
-        // Pricing
         modalSellingPrice.textContent = sellingPrice;
         if (discount > 0) {
             modalMrpCrossed.style.display = 'inline';
@@ -555,50 +667,58 @@
         }
         modalStockDetails.innerHTML = `Available: <strong>${qty.toFixed(0)} units</strong>`;
 
-        // Specs
         modalCategory.textContent = category;
         modalMaterial.textContent = material;
         modalColor.textContent = color;
         modalSize.textContent = size;
 
-        // Action links
         modalDownloadBtn.href = originalUrl;
         modalVariantLink.href = variantUrl;
 
-        // Counter
         modalCounter.textContent = `${currentModalIndex + 1} / ${renderedCards.length}`;
 
-        // Nav arrow visibility
-        modalPrevBtn.style.display = renderedCards.length > 1 ? 'flex' : 'none';
-        modalNextBtn.style.display = renderedCards.length > 1 ? 'flex' : 'none';
+        const showNav = renderedCards.length > 1 ? 'flex' : 'none';
+        modalPrevBtn.style.display = showNav;
+        modalNextBtn.style.display = showNav;
     }
 
-    // Zoom inspection on hover
     function setupZoomLens() {
         const img = modalMediaContainer.querySelector('img');
         if (!img) return;
 
+        modalCanvas.onclick = function(e) {
+            if (e.target.closest('.studio-nav-arrow')) return;
+            isZoomed = !isZoomed;
+            modalCanvas.classList.toggle('is-zoomed', isZoomed);
+            if (!isZoomed) {
+                img.style.transform = 'scale(1)';
+                img.style.transformOrigin = 'center center';
+            } else {
+                const rect = modalCanvas.getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / rect.width) * 100;
+                const y = ((e.clientY - rect.top) / rect.height) * 100;
+                img.style.transformOrigin = `${x}% ${y}%`;
+                img.style.transform = 'scale(1.85)';
+            }
+        };
+
         modalCanvas.onmousemove = function(e) {
+            if (!isZoomed) return;
             const rect = modalCanvas.getBoundingClientRect();
             const x = ((e.clientX - rect.left) / rect.width) * 100;
             const y = ((e.clientY - rect.top) / rect.height) * 100;
             img.style.transformOrigin = `${x}% ${y}%`;
-            img.style.transform = 'scale(1.8)';
-        };
-
-        modalCanvas.onmouseleave = function() {
-            img.style.transform = 'scale(1)';
-            img.style.transformOrigin = 'center center';
         };
     }
 
-    // Modal Events
     if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeStudioModal);
-    if (modalPrevBtn) modalPrevBtn.addEventListener('click', () => navigateStudioModal(-1));
-    if (modalNextBtn) modalNextBtn.addEventListener('click', () => navigateStudioModal(1));
-
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) closeStudioModal();
+    if (modalPrevBtn) modalPrevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        navigateStudioModal(-1);
+    });
+    if (modalNextBtn) modalNextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        navigateStudioModal(1);
     });
 
     if (modalSkuChip) {
@@ -607,12 +727,9 @@
         });
     }
 
-    // Global Keyboard Navigation
     document.addEventListener('keydown', (e) => {
-        if (!modal.classList.contains('active')) return;
-        if (e.key === 'Escape') {
-            closeStudioModal();
-        } else if (e.key === 'ArrowLeft') {
+        if (!modal.open) return;
+        if (e.key === 'ArrowLeft') {
             navigateStudioModal(-1);
         } else if (e.key === 'ArrowRight') {
             navigateStudioModal(1);
