@@ -414,10 +414,11 @@ body:has(.calendar-page-container) {
 }
 
 .cell-date {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .today-tag {
@@ -461,12 +462,50 @@ body:has(.calendar-page-container) {
 }
 
 .cal-amount {
-  font-size: 0.96rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.01em;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
   margin-top: auto;
+  padding: 4px 7px;
+  border-radius: var(--radius-xs, 0.25rem);
+  background: color-mix(in srgb, var(--primary) 6%, var(--bg-surface-hover));
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--primary);
+}
+
+.cal-amount.amount-paid {
+  border-left-color: var(--success);
+}
+
+.cal-amount.amount-pending {
+  border-left-color: var(--warning);
+}
+
+.cal-amount.amount-unpaid {
+  border-left-color: var(--danger);
+}
+
+.cal-amount-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.cal-amount-value {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--primary);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Filter Dimming */

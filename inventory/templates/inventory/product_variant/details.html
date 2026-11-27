@@ -240,6 +240,32 @@
                             <i class="fas fa-history"></i>
                             Recent Activity ({{ recent_logs.count }})
                         </h3>
+                        <form method="get" class="activity-header-filters" id="activitySearchForm" autocomplete="off">
+                            <div class="activity-search-collapsible" id="activitySearchBox">
+                                <button type="button"
+                                        class="activity-search-toggle"
+                                        id="activitySearchToggle"
+                                        aria-label="Search inventory logs"
+                                        title="Search inventory logs">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                                <input type="search"
+                                       name="search"
+                                       class="search-input activity-search-input"
+                                       id="activitySearchInput"
+                                       placeholder="Search logs, notes, invoice, user..."
+                                       aria-label="Search inventory logs">
+                            </div>
+                            <select name="transaction_type"
+                                    class="filter-select"
+                                    id="activityTypeFilter"
+                                    aria-label="Filter by transaction type">
+                                <option value="">All Types</option>
+                                {% for value, label in transaction_type_choices %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
                     </div>
                     <div class="table-container">
                         <table class="data-table" id="table_data" data-sort="-timestamp">
@@ -323,6 +349,103 @@
         }
 
         /* Compact table styles for Recent Activity */
+        #activitySection .table-header {
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+
+        .activity-header-filters {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .activity-search-collapsible {
+            display: inline-flex;
+            align-items: center;
+            width: 32px;
+            height: 32px;
+            background: var(--bg-body);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm, 0.375rem);
+            overflow: hidden;
+            transition: width 0.22s ease, border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+        }
+
+        .activity-search-collapsible:hover {
+            border-color: var(--primary);
+        }
+
+        .activity-search-collapsible:focus-within {
+            width: 240px;
+            border-color: var(--primary);
+            background: var(--bg-surface);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .activity-search-toggle {
+            flex: 0 0 30px;
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: color 0.15s ease;
+        }
+
+        .activity-search-collapsible:hover .activity-search-toggle,
+        .activity-search-collapsible:focus-within .activity-search-toggle {
+            color: var(--primary);
+        }
+
+        .activity-search-input {
+            width: 0;
+            height: 100%;
+            padding: 0;
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+        }
+
+        .activity-search-collapsible:focus-within .activity-search-input {
+            width: 100%;
+            padding: 0.35rem 0.6rem 0.35rem 0.15rem;
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .activity-header-filters .filter-select {
+            min-width: 150px;
+        }
+
+        @media (max-width: 768px) {
+            .activity-header-filters {
+                width: 100%;
+                justify-content: flex-end;
+            }
+
+            .activity-search-collapsible:focus-within {
+                flex: 1 1 160px;
+                width: auto;
+                min-width: 0;
+            }
+
+            .activity-header-filters .filter-select {
+                flex: 0 1 auto;
+                min-width: 120px;
+            }
+        }
+
         .data-table {
             font-size: 0.875rem;
         }
@@ -803,7 +926,15 @@
                 }
             });
 
-            initTableAjax(null, 'table_data', urls.recent_logs, { autoLoad: true });
+            const activitySearchToggle = document.getElementById('activitySearchToggle');
+            const activitySearchInput = document.getElementById('activitySearchInput');
+            if (activitySearchToggle && activitySearchInput) {
+                activitySearchToggle.addEventListener('click', function() {
+                    activitySearchInput.focus();
+                });
+            }
+
+            initTableAjax('activitySearchForm', 'table_data', urls.recent_logs, { autoLoad: true }, true);
             initTableSorting('table_data');
 
 

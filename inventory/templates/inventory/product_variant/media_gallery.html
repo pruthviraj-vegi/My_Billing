@@ -167,6 +167,9 @@
    gap: 0.75rem;
    padding: 1rem;
 }
+.media-gallery-section .media-grid:has(.media-empty) {
+   padding: 0.35rem 0.75rem;
+}
 .media-gallery-section .media-card {
    position: relative;
    border-radius: 0.5rem;
@@ -262,11 +265,16 @@
 }
 .media-empty {
    grid-column: 1 / -1;
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   gap: 0.5rem;
    text-align: center;
-   padding: 2rem;
+   padding: 0.5rem 0.75rem;
    color: var(--text-secondary);
 }
-.media-empty i { font-size: 2rem; margin-bottom: 0.5rem; }
+.media-empty i { font-size: 1rem; margin: 0; opacity: 0.75; }
+.media-empty p { margin: 0; font-size: 0.825rem; }
 
 /* ============================
    UPLOAD PROGRESS CARD
@@ -429,21 +437,28 @@
    text-align: right;
    opacity: 0.8;
 }
+.media-gallery-section .media-scroll-container:has(.media-empty-scroll) {
+   padding: 0.35rem 0.75rem;
+}
+.media-gallery-section .media-scroll-container:has(.media-empty-scroll) .media-scroll-track {
+   padding-bottom: 0;
+}
 .media-empty-scroll {
    display: flex;
-   flex-direction: column;
+   flex-direction: row;
    align-items: center;
    justify-content: center;
-   width: 160px;
-   height: 160px;
+   gap: 0.5rem;
+   width: 100%;
+   padding: 0.5rem 0.75rem;
    color: var(--text-secondary);
    background: var(--bg-body);
    border: none;
    border-radius: 0.5rem;
    box-shadow: var(--shadow-sm);
 }
-.media-empty-scroll i { font-size: 2rem; margin-bottom: 0.5rem; }
-.media-empty-scroll p { margin: 0; font-size: 0.8rem; }
+.media-empty-scroll i { font-size: 1rem; margin: 0; opacity: 0.75; }
+.media-empty-scroll p { margin: 0; font-size: 0.825rem; }
 
 .media-gallery-section .scroll-btn {
    position: absolute;

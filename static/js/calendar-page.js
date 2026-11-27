@@ -339,7 +339,16 @@
       if (hasEvents) {
         cell.classList.add('has-sales');
         const totalAmount = dayData.amount || 0;
-        bodyHtml = '<div class="cal-amount">' + formatCompactAmount(totalAmount) + '</div>';
+        const completedAmount = dayData.completed || 0;
+        const isPaidFull = completedAmount >= totalAmount && totalAmount > 0;
+        const isPaidPartial = completedAmount > 0 && completedAmount < totalAmount;
+        const amountStateClass = isPaidFull ? 'amount-paid' : (isPaidPartial ? 'amount-pending' : 'amount-unpaid');
+
+        bodyHtml =
+          '<div class="cal-amount ' + amountStateClass + '">' +
+            '<span class="cal-amount-label">Total</span>' +
+            '<span class="cal-amount-value">' + formatCompactAmount(totalAmount) + '</span>' +
+          '</div>';
       }
 
       cell.innerHTML = topRowHtml + bodyHtml;

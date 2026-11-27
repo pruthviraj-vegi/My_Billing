@@ -1158,6 +1158,16 @@
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     margin-top: 2px !important;
+    padding: 2px 4px !important;
+    justify-content: flex-end !important;
+  }
+
+  .cal-amount-label {
+    display: none !important;
+  }
+
+  .cal-amount-value {
+    font-size: 0.65rem !important;
   }
 
   .cell-top-row {
@@ -1168,8 +1178,8 @@
   }
 
   .cell-date {
-    font-size: 0.78rem !important;
-    font-weight: 800 !important;
+    font-size: 0.7rem !important;
+    font-weight: 600 !important;
     line-height: 1 !important;
   }
 
@@ -1184,8 +1194,19 @@
 
   .today-tag,
   .cell-today-pill {
-    font-size: 0.52rem !important;
-    padding: 1px 3px !important;
+    display: none !important;
+  }
+
+  .cal-cell.today .cell-date {
+    background: var(--primary) !important;
+    color: var(--text-on-primary, #ffffff) !important;
+    width: 20px !important;
+    height: 20px !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-weight: 800 !important;
   }
 
   .cell-health-bar {
@@ -1298,6 +1319,35 @@
   .sticky-summary-card {
     position: static !important;
     max-height: none !important;
+  }
+
+  /* Empty State Mobile Adjustments */
+  .empty-state {
+    padding: 1.25rem 0.75rem;
+  }
+
+  .empty-state i,
+  .empty-state-icon {
+    font-size: 2.25rem;
+  }
+
+  .empty-state h3 {
+    font-size: 0.9rem;
+  }
+
+  .empty-state p {
+    font-size: 0.8rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .empty-state-btn {
+    padding: 0.35rem 0.85rem;
+    font-size: 0.72rem;
+    width: auto;
+  }
+
+  .empty-state-btn i {
+    font-size: 0.72rem;
   }
 }
 

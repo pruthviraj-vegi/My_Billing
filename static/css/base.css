@@ -3281,42 +3281,44 @@ textarea:focus~.form-help .form-help-text,
 .empty-state-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 1.5rem;
-  font-size: 0.85rem;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: var(--btn-padding-y) var(--btn-padding-x);
+  font-size: var(--btn-font-size);
   font-weight: 600;
   color: var(--text-on-primary);
-  background: linear-gradient(135deg,
-      var(--primary) 0%,
-      var(--primary-hover) 100%);
-  border: none;
+  background: var(--primary);
+  border: 1px solid var(--primary);
   border-radius: 0.5rem;
   text-decoration: none;
   cursor: pointer;
-  transition: all 0.25s ease;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+  transition: all 0.2s ease;
+  box-shadow: var(--shadow-sm);
 }
 
 .empty-state-btn:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+  box-shadow: var(--shadow-md);
   color: var(--text-on-primary);
   text-decoration: none;
 }
 
 .empty-state-btn:active {
-  transform: translateY(0);
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2);
+  transform: translateY(0) scale(0.97);
+  box-shadow: var(--shadow-sm);
 }
 
 .empty-state-btn:focus {
-  box-shadow:
-    0 0 0 3px rgba(37, 99, 235, 0.3),
-    0 2px 8px rgba(37, 99, 235, 0.25);
+  outline: none;
+  box-shadow: var(--shadow-md);
 }
 
 .empty-state-btn i {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
+  opacity: 1;
+  color: inherit;
 }
 
 /* ========================================

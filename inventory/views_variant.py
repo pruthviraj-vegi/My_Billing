@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, FormView, UpdateView
 
 from base.decorators import RequiredPermissionMixin, required_permission
-from base.utility import render_paginated_response
+from base.utility import build_search_filter, render_paginated_response
 
 from inventory.forms import (
     AdjustmentInForm,
@@ -120,24 +120,46 @@ def variant_details(request, variant_id):
             status=DamagedItemRecord.Status.PENDING,
             is_deleted=False,
         ),
+        "transaction_type_choices": InventoryLog.TransactionTypes.choices,
     }
 
     return render(request, "inventory/product_variant/details.html", context)
 
 
+@required_permission("inventory.view_productvariant")
 def recent_variants_logs(request, variant_id):
-    """AJAX endpoint to fetch recent inventory logs for a variant"""
-    variant_logs = (
-        get_object_or_404(ProductVariant, id=variant_id)
-        .inventory_logs.select_related(
-            "supplier_invoice",
-            "supplier_invoice__supplier",
-            "created_by",
-            "invoice_item",
-            "invoice_item__invoice",
-        )
-        .order_by("-timestamp")
+    """AJAX endpoint to fetch recent inventory logs for a variant with search and type filter."""
+    variant = get_object_or_404(ProductVariant, id=variant_id)
+    variant_logs = variant.inventory_logs.select_related(
+        "supplier_invoice",
+        "supplier_invoice__supplier",
+        "created_by",
+        "invoice_item",
+        "invoice_item__invoice",
     )
+
+    search_query = request.GET.get("search", "").strip()
+    transaction_type = request.GET.get("transaction_type", "").strip()
+
+    if search_query:
+        filters = build_search_filter(
+            search_query,
+            [
+                "notes",
+                "supplier_invoice__invoice_number",
+                "supplier_invoice__supplier__name",
+                "invoice_item__invoice__invoice_number",
+                "created_by__first_name",
+                "created_by__last_name",
+                "transaction_type",
+            ],
+        )
+        variant_logs = variant_logs.filter(filters)
+
+    if transaction_type and transaction_type in InventoryLog.TransactionTypes.values:
+        variant_logs = variant_logs.filter(transaction_type=transaction_type)
+
+    variant_logs = variant_logs.order_by("-timestamp")
     return render_paginated_response(
         request,
         variant_logs,
