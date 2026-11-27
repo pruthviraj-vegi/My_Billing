@@ -3859,6 +3859,66 @@ textarea:focus~.form-help .form-help-text,
   color: var(--primary);
 }
 
+/* Segmented Calculation Sections & Highlighted Final Price */
+.calc-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.calc-section {
+  background: var(--bg-surface-hover);
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  padding: 0.75rem 0.85rem;
+}
+
+.calc-section-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  margin-bottom: 0.4rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.calc-section .total-amount-display {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin-top: 0;
+}
+
+.calc-final-highlight {
+  background: var(--bg-surface-hover);
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.calc-final-highlight .calc-final-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.calc-final-highlight .calc-final-value {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--primary);
+  line-height: 1.2;
+}
+
 /* Invoice Delete Page Styles */
 .invoice-details {
   margin: 1.5rem 0;
@@ -5000,7 +5060,8 @@ textarea:focus~.form-help .form-help-text,
   display: flex;
   flex-direction: row;
   align-items: center;
-  justify-content: flex-end; /* align buttons to the right */
+  justify-content: flex-end;
+  /* align buttons to the right */
   gap: 0.5rem;
 }
 

@@ -344,30 +344,49 @@
             <!-- Calculations Section -->
             <div class="form-section mb-0">
               <h5 class="section-title"><i class="fas fa-calculator"></i> Calculations</h5>
-              <div class="total-amount-display">
-                <div class="total-row">
-                  <span class="total-label">GST Amount:</span>
-                  <span class="total-value" id="gst-amount-display">0.00</span>
+              <div class="calc-sections">
+                <!-- Purchase & Tax Section -->
+                <div class="calc-section">
+                  <div class="calc-section-title">
+                    <i class="fas fa-shopping-bag"></i> Purchase &amp; Tax
+                  </div>
+                  <div class="total-amount-display">
+                    <div class="total-row">
+                      <span class="total-label">GST Amount:</span>
+                      <span class="total-value" id="gst-amount-display">0.00</span>
+                    </div>
+                    <div class="total-row">
+                      <span class="total-label">Purchase Price (with GST):</span>
+                      <span class="total-value" id="purchase-with-gst-display">0.00</span>
+                    </div>
+                    <div class="total-row">
+                      <span class="total-label">Total Value:</span>
+                      <span class="total-value" id="total-value">0.00</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="total-row">
-                  <span class="total-label">Purchase Price (with GST):</span>
-                  <span class="total-value" id="purchase-with-gst-display">0.00</span>
+
+                <!-- Selling & Margin Section -->
+                <div class="calc-section">
+                  <div class="calc-section-title">
+                    <i class="fas fa-chart-line"></i> Selling &amp; Margin
+                  </div>
+                  <div class="total-amount-display">
+                    <div class="total-row">
+                      <span class="total-label">Profit Margin (%):</span>
+                      <span class="total-value" id="profit-margin-percentage">0.00%</span>
+                    </div>
+                    <div class="total-row">
+                      <span class="total-label">After Discount:</span>
+                      <span class="total-value" id="after-discount">0.00</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="total-row">
-                  <span class="total-label">Profit Margin (%):</span>
-                  <span class="total-value" id="profit-margin-percentage">0.00%</span>
-                </div>
-                <div class="total-row">
-                  <span class="total-label">Total Value:</span>
-                  <span class="total-value" id="total-value">0.00</span>
-                </div>
-                <div class="total-row">
-                  <span class="total-label">After Discount:</span>
-                  <span class="total-value" id="after-discount">0.00</span>
-                </div>
-                <div class="total-row total-final">
-                  <span class="total-label">Final Price:</span>
-                  <span class="total-value" id="final-price">0.00</span>
+
+                <!-- Highlighted Final Price -->
+                <div class="calc-final-highlight">
+                  <span class="calc-final-label">Final Price</span>
+                  <span class="calc-final-value" id="final-price">0.00</span>
                 </div>
               </div>
             </div>
@@ -455,6 +474,12 @@
     let gstApplied = false;
     let isProgrammaticChange = false;
 
+    function isLocalPurchase() {
+      if (!supplierInvoice) return false;
+      const selectedOption = supplierInvoice.options[supplierInvoice.selectedIndex];
+      return selectedOption && selectedOption.getAttribute('data-invoice-type') === 'LOCAL_PURCHASE';
+    }
+
     function getGstPercentage() {
       return parseFloat(gstPercentage) || 0;
     }
@@ -469,60 +494,56 @@
       const discount = parseNumber(discountPercentage?.value);
       const gst = getGstPercentage();
 
-      let purchaseBase = 0;
+      let purchaseBase = rawInputPrice;
       let gstAmount = 0;
-      let purchaseWithGST = 0;
+      let effectivePurchasePrice = rawInputPrice;
 
       if (gstApplied && rawInputPrice > 0 && gst > 0) {
-        // Field already includes GST
-        purchaseWithGST = rawInputPrice;
+        // Field already includes GST (user applied GST via bubble)
+        effectivePurchasePrice = rawInputPrice;
         purchaseBase = rawInputPrice / (1 + (gst / 100));
-        gstAmount = purchaseWithGST - purchaseBase;
-      } else {
-        // Field is base price without GST
-        purchaseBase = rawInputPrice;
-        gstAmount = purchaseBase * (gst / 100);
-        purchaseWithGST = purchaseBase + gstAmount;
+        gstAmount = effectivePurchasePrice - purchaseBase;
       }
       
       // Calculate GST amount
       document.getElementById('gst-amount-display').textContent = `${formatCurrency(gstAmount)}`
   
-      // Calculate purchase price with GST
-      document.getElementById('purchase-with-gst-display').textContent = `${formatCurrency(purchaseWithGST)}`
+      // Calculate effective purchase price (with GST if applied)
+      document.getElementById('purchase-with-gst-display').textContent = `${formatCurrency(effectivePurchasePrice)}`
   
       // Calculate after discount (final selling price)
       const discountAmount = selling * (discount / 100)
       const afterDiscount = selling - discountAmount
       document.getElementById('after-discount').textContent = `${formatCurrency(afterDiscount)}`
   
-      // Calculate profit margin percentage - based on final selling price vs purchase price with GST
-      const profitMargin = afterDiscount - purchaseWithGST
-      const profitMarginPercentage = purchaseWithGST > 0 ? (profitMargin / purchaseWithGST) * 100 : 0
+      // Calculate profit margin percentage - based on final selling price vs effective purchase price
+      const profitMargin = afterDiscount - effectivePurchasePrice
+      const profitMarginPercentage = effectivePurchasePrice > 0 ? (profitMargin / effectivePurchasePrice) * 100 : 0
       document.getElementById('profit-margin-percentage').textContent = `${profitMarginPercentage.toFixed(2)}%`
   
       // Calculate total value (purchase price × quantity)
-      const totalValue = rawInputPrice * qty
+      const totalValue = effectivePurchasePrice * qty
       document.getElementById('total-value').textContent = `${formatCurrency(totalValue)}`
   
       // Calculate final price (after discount)
       document.getElementById('final-price').textContent = `${formatCurrency(afterDiscount)}`
       
       // Show/hide/update bubble
-      updateGstBubble(rawInputPrice, gst, purchaseWithGST);
+      updateGstBubble(rawInputPrice, gst);
     }
 
-    function updateGstBubble(rawInputPrice, gst, calculatedPurchaseWithGST) {
+    function updateGstBubble(rawInputPrice, gst) {
       if (isEditMode) return;
       if (!bubble || !purchasePrice) return;
       
-      // If purchase is 0 or GST rate is 0 or GST is already applied, hide bubble
-      if (rawInputPrice <= 0 || gst <= 0 || gstApplied) {
+      // If local purchase, purchase is 0, GST rate is 0, or GST is already applied, hide bubble
+      if (isLocalPurchase() || rawInputPrice <= 0 || gst <= 0 || gstApplied) {
         bubble.classList.add('d-none');
         return;
       }
 
-      bubble.textContent = `+${gst}% GST: ${formatCurrency(calculatedPurchaseWithGST)}`;
+      const suggestedPurchaseWithGST = rawInputPrice * (1 + (gst / 100));
+      bubble.textContent = `+${gst}% GST: ${formatCurrency(suggestedPurchaseWithGST)}`;
       bubble.classList.remove('d-none');
     }
 
