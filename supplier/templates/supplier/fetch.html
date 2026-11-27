@@ -49,21 +49,6 @@
                 <i class="fas fa-eye"></i>
             </a>
             {% endif %}
-            {% if perms.supplier.add_supplier %}
-            <a href="{% url 'supplier:report' supplier.id %}" class="btn-action btn-info" title="View Report">
-                <i class="fas fa-chart-line"></i>
-            </a>
-            {% endif %}
-            {% if perms.supplier.change_supplier %}
-            <a href="{% url 'supplier:edit' supplier.id %}" class="btn-action btn-edit" title="Edit Supplier">
-                <i class="fas fa-edit"></i>
-            </a>
-            {% endif %}
-            {% if perms.supplier.delete_supplier %}
-            <a href="{% url 'supplier:delete' supplier.id %}" class="btn-action btn-delete" title="Delete Supplier">
-                <i class="fas fa-trash"></i>
-            </a>
-            {% endif %}
         </div>
     </td>
 </tr>
