@@ -507,6 +507,7 @@ def sessions_overview(request):
     return render(request, "user/sessions.html", context)
 
 
+@required_permission("user.change_customuser")
 @require_POST
 def invalidate_all_sessions(request):
     """Invalidate all active sessions (logs everyone out)."""
@@ -540,6 +541,7 @@ def invalidate_all_sessions(request):
     return redirect("user:sessions")
 
 
+@required_permission("user.change_customuser")
 @require_POST
 def invalidate_session(request, session_key):
     """Invalidate a specific session by key."""
