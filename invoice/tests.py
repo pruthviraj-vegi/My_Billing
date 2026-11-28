@@ -8,7 +8,7 @@ Replaces the placeholder tests.py.
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
 
 from invoice.services import ReturnInvoiceService, InvoiceCancellationService
 from invoice.choices import RefundStatusChoices, PaymentTypeChoices, PaymentStatusChoices
@@ -564,3 +564,127 @@ class RestockingFeeTests(TestCase):
         self.assertRegex(html, r'Return Amount:</span>\s*<span[^>]*>100\.00</span>')
         self.assertRegex(html, r'Restocking Fee:</span>\s*<span[^>]*>- 10\.00</span>')
         self.assertRegex(html, r'Net Refund:</span>\s*<span[^>]*>90\.00</span>')
+
+
+class ReturnNumberAllocatorTests(TestCase):
+    """Return numbering continues per year without reusing deleted numbers."""
+
+    def setUp(self):
+        self.user = create_test_user()
+        self.customer = create_test_customer(created_by=self.user)
+
+    def make_return(self, year="2090-91", **kwargs):
+        invoice = create_test_invoice(customer=self.customer, sold_by=self.user, created_by=self.user)
+        return ReturnInvoice.objects.create(invoice=invoice, customer=self.customer,
+            financial_year=year, created_by=self.user, **kwargs)
+
+    def test_format_and_independent_yearly_counters(self):
+        first = self.make_return()
+        second = self.make_return()
+        next_year = self.make_return("2091-92")
+        self.assertEqual((first.sequence_no, first.return_number), (1, "RET/2090-91/001"))
+        self.assertEqual((second.sequence_no, second.return_number), (2, "RET/2090-91/002"))
+        self.assertEqual(next_year.return_number, "RET/2091-92/001")
+
+    def test_deleting_last_return_does_not_reuse_number(self):
+        returned = self.make_return()
+        returned.delete()
+        self.assertEqual(self.make_return().return_number, "RET/2090-91/002")
+
+    def test_edit_does_not_allocate_another_number(self):
+        from invoice.models import ReturnInvoiceSequence
+        returned = self.make_return()
+        returned.notes = "Changed"
+        returned.save()
+        self.assertEqual(ReturnInvoiceSequence.objects.get(financial_year="2090-91").last_number, 1)
+        self.assertEqual(self.make_return().sequence_no, 2)
+
+    def test_first_allocation_continues_from_historical_sequence_and_suffix(self):
+        self.make_return(sequence_no=12, return_number="OLD-12")
+        self.make_return(sequence_no=None, return_number="RET/2090-91/025")
+        self.assertEqual(self.make_return().return_number, "RET/2090-91/026")
+
+    def test_rollback_reverts_counter_and_return_together(self):
+        from django.db import transaction
+        from invoice.models import ReturnInvoiceSequence
+        self.make_return()
+        with self.assertRaises(ValueError):
+            with transaction.atomic():
+                self.make_return()
+                raise ValueError("Rollback")
+        self.assertEqual(ReturnInvoiceSequence.objects.get(financial_year="2090-91").last_number, 1)
+        self.assertEqual(self.make_return().sequence_no, 2)
+
+    def test_failed_insert_does_not_advance_counter(self):
+        from django.db import IntegrityError
+        from invoice.models import ReturnInvoiceSequence
+        original = self.make_return()
+        with self.assertRaises(IntegrityError):
+            ReturnInvoice.objects.create(invoice=original.invoice, customer=self.customer,
+                financial_year="2090-91", created_by=self.user)
+        self.assertEqual(ReturnInvoiceSequence.objects.get(financial_year="2090-91").last_number, 1)
+        self.assertEqual(self.make_return().sequence_no, 2)
+
+    def test_large_sequence_keeps_existing_minimum_three_digit_format(self):
+        from invoice.models import ReturnInvoiceSequence
+        ReturnInvoiceSequence.objects.create(financial_year="2090-91", last_number=999)
+        self.assertEqual(self.make_return().return_number, "RET/2090-91/1000")
+
+    def test_seed_migration_preserves_existing_records_and_continues_maximum(self):
+        from importlib import import_module
+        from types import SimpleNamespace
+        from django.apps import apps
+        from django.db import connection
+        from invoice.models import ReturnInvoiceSequence
+        self.make_return(sequence_no=31, return_number="RET/2090-91/031")
+        old = self.make_return("2091-92", sequence_no=None, return_number="RET/2091-92/045")
+        migration = import_module("invoice.migrations.0008_return_invoice_sequence")
+        migration.seed_return_sequences(apps, SimpleNamespace(connection=connection))
+        self.assertEqual(ReturnInvoiceSequence.objects.get(financial_year="2090-91").last_number, 31)
+        self.assertEqual(ReturnInvoiceSequence.objects.get(financial_year="2091-92").last_number, 45)
+        old.refresh_from_db()
+        self.assertEqual(old.return_number, "RET/2091-92/045")
+        self.assertIsNone(old.sequence_no)
+        self.assertEqual(self.make_return("2091-92").sequence_no, 46)
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class ReturnNumberConcurrencyTests(TransactionTestCase):
+    """Exercise first-row races and existing counters on PostgreSQL connections."""
+
+    def setUp(self):
+        self.user = create_test_user()
+        self.customer = create_test_customer(created_by=self.user)
+        self.invoices = [create_test_invoice(customer=self.customer, sold_by=self.user,
+            created_by=self.user) for _ in range(4)]
+
+    def allocate_in_parallel(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+        barrier = Barrier(4)
+        def allocate(invoice):
+            try:
+                barrier.wait(timeout=10)
+                returned = ReturnInvoice.objects.create(invoice_id=invoice.pk,
+                    customer_id=self.customer.pk, created_by_id=self.user.pk,
+                    financial_year="2090-91")
+                return returned.sequence_no, returned.return_number
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            return list(pool.map(allocate, self.invoices))
+
+    def test_simultaneous_first_returns_create_one_counter_and_unique_numbers(self):
+        from invoice.models import ReturnInvoiceSequence
+        results = self.allocate_in_parallel()
+        self.assertEqual(sorted(sequence for sequence, number in results), [1, 2, 3, 4])
+        self.assertEqual(len({number for sequence, number in results}), 4)
+        self.assertEqual(ReturnInvoiceSequence.objects.get(financial_year="2090-91").last_number, 4)
+
+    def test_simultaneous_returns_continue_existing_counter(self):
+        from invoice.models import ReturnInvoiceSequence
+        ReturnInvoiceSequence.objects.create(financial_year="2090-91", last_number=41)
+        results = self.allocate_in_parallel()
+        self.assertEqual(sorted(sequence for sequence, number in results), [42, 43, 44, 45])
+        self.assertEqual(len({number for sequence, number in results}), 4)

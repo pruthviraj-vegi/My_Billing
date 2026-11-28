@@ -22,9 +22,10 @@ PDF_JOB_PERMISSIONS = {
 
 def _allowed_job_types(user):
     """Report kinds the user may currently export; unknown kinds are denied."""
-    return [kind for kind, permissions in PDF_JOB_PERMISSIONS.items()
-            if user.has_perms(permissions)]
-
+    return [
+        kind for kind, permissions in PDF_JOB_PERMISSIONS.items()
+        if user.has_perms(permissions)
+    ]
 
 
 @required_permission("inventory.view_productvariant")

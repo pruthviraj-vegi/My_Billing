@@ -478,6 +478,13 @@ class InvoiceSequence(models.Model):
         indexes = InvoiceSequenceConstraints.get_all_indexes()
 
 
+class ReturnInvoiceSequence(models.Model):
+    """Persistent return-number counter, independent for each financial year."""
+
+    financial_year = models.CharField(max_length=10, unique=True)
+    last_number = models.PositiveIntegerField(default=0)
+
+
 class AuditTable(models.Model):
     """
     Table to store the audit trail for the audit trail view
@@ -869,6 +876,7 @@ class ReturnInvoice(models.Model):
                     "Please complete or cancel the existing return before creating a new one."
                 )
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
         """Save the return invoice, generating number and financial year if missing."""
         # Auto-generate financial year
@@ -900,18 +908,23 @@ class ReturnInvoice(models.Model):
         return max(gross_amount - fee, Decimal("0")).quantize(Decimal("0.01"))
 
     def _get_next_return_number(self):
-        """Generate next return number"""
-        # Simple implementation - you might want to make this more sophisticated
-        last_return = (
-            ReturnInvoice.objects.filter(financial_year=self.financial_year)
-            .order_by("-sequence_no")
-            .first()
-        )
-
-        next_seq = (last_return.sequence_no + 1) if last_return else 1
-        return_number = f"RET/{self.financial_year}/{str(next_seq).zfill(3)}"
-
-        return next_seq, return_number
+        """Allocate under the yearly row lock held through this return's save."""
+        with transaction.atomic():
+            counter, created = ReturnInvoiceSequence.objects.select_for_update().get_or_create(
+                financial_year=self.financial_year, defaults={"last_number": 0}
+            )
+            if created:
+                # Also supports historical rows inserted before this year's first allocation.
+                prefix = f"RET/{self.financial_year}/"
+                for sequence, number in ReturnInvoice.objects.filter(
+                    financial_year=self.financial_year
+                ).values_list("sequence_no", "return_number"):
+                    counter.last_number = max(counter.last_number, sequence or 0)
+                    if number and number.startswith(prefix) and number[len(prefix):].isdigit():
+                        counter.last_number = max(counter.last_number, int(number[len(prefix):]))
+            counter.last_number += 1
+            counter.save(update_fields=["last_number"])
+            return counter.last_number, f"RET/{self.financial_year}/{counter.last_number:03d}"
 
     @property
     def is_approved(self):
