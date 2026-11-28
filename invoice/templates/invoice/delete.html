@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Delete Invoice {{ invoice.invoice_number }}{% endblock title %}
+{% block content %}
+    <div class="page-header">
+        <h2 class="page-title">Delete Invoice {{ invoice.invoice_number }}</h2>
+    </div>
+    <div class="form-container">
+        <div class="form-card">
+            <p>This permanently deletes the invoice and its related records. This action cannot be undone.</p>
+            <p>To reverse a sale and preserve its history, use Cancel Invoice. Permanent deletion does not perform the cancellation stock reversal.</p>
+            {% if error %}<p role="alert" class="text-danger">{{ error }}</p>{% endif %}
+            <form method="post" action="{% url 'invoice:delete' invoice.pk %}">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label for="confirm_delete">
+                        <input type="checkbox" id="confirm_delete" name="confirm_delete" value="yes" required>
+                        I understand that invoice {{ invoice.invoice_number }} will be permanently deleted.
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-danger">Permanently Delete Invoice</button>
+                    <a href="{% url 'invoice:detail' invoice.pk %}" class="btn btn-secondary">Keep Invoice</a>
+                    {% if not invoice.is_cancelled and perms.invoice.add_invoice %}
+                        <a href="{% url 'invoice:cancel_invoice' invoice.pk %}" class="btn btn-warning">Cancel Invoice</a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock content %}

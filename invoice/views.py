@@ -986,13 +986,25 @@ class InvoiceEdit(RequiredPermissionMixin, View):
 
 
 class InvoiceDelete(RequiredPermissionMixin, View):
-    """Delete an invoice."""
+    """Confirm permanent invoice deletion and require an acknowledged POST."""
 
     required_permission = "invoice.delete_invoice"
 
     def get(self, request, pk):
-        """Delete the specified invoice and redirect to home."""
+        """Show the confirmation page without changing the invoice."""
         invoice = get_object_or_404(Invoice, id=pk)
+        return render(request, "invoice/delete.html", {"invoice": invoice})
+
+    def post(self, request, pk):
+        """Delete only after explicit confirmation."""
+        invoice = get_object_or_404(Invoice, id=pk)
+        if request.POST.get("confirm_delete") != "yes":
+            return render(
+                request,
+                "invoice/delete.html",
+                {"invoice": invoice, "error": "Please confirm permanent deletion."},
+                status=400,
+            )
         invoice.delete()
         messages.success(request, "Invoice deleted successfully")
         return redirect("invoice:home")
