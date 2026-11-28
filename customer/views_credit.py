@@ -405,7 +405,7 @@ class PaymentUpdateView(RequiredPermissionMixin, UpdateView):
         return super().form_invalid(form)
 
 
-class PaymentDeleteView(DeleteView):
+class PaymentDeleteView(RequiredPermissionMixin, DeleteView):
     """CBV to delete a payment record and redirect back to the credit detail page."""
 
     model = Payment
