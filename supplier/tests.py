@@ -9,8 +9,9 @@ from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from .models import Supplier, SupplierInvoice, SupplierPayment, MediaFile
-from .services import PostalPincodeService
+from Billing.tests.helpers import create_test_supplier, create_test_supplier_invoice
+from .models import Supplier, SupplierInvoice, SupplierPayment, SupplierPaymentAllocation, MediaFile
+from .services import PostalPincodeService, SupplierPaymentService
 
 User = get_user_model()
 
@@ -229,3 +230,82 @@ class PostalLookupTests(TestCase):
         self.client.logout()
         response = self.client.get(self.url, {"pincode": "110001"})
         self.assertEqual(response.status_code, 302)
+
+
+class SupplierReallocationTests(TestCase):
+    def setUp(self):
+        self.supplier = create_test_supplier()
+        self.invoice = create_test_supplier_invoice(
+            supplier=self.supplier, total_amount=Decimal("100")
+        )
+        self.payment = SupplierPayment.objects.create(
+            supplier=self.supplier, amount=Decimal("100"), method="CASH"
+        )
+
+    def test_deleting_last_payment_clears_paid_invoice_and_allocations(self):
+        self.payment.delete()
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.paid_amount, Decimal("0"))
+        self.assertEqual(self.invoice.status, "UNPAID")
+        self.assertFalse(SupplierPaymentAllocation.all_objects.exists())
+
+    def test_restoring_payment_rebuilds_allocation(self):
+        self.payment.delete()
+        self.payment.restore()
+        self.invoice.refresh_from_db()
+        self.payment.refresh_from_db()
+        self.assertEqual(self.invoice.paid_amount, Decimal("100"))
+        self.assertEqual(self.invoice.status, "PAID")
+        self.assertEqual(self.payment.unallocated_amount, Decimal("0"))
+        self.assertEqual(SupplierPaymentAllocation.objects.count(), 1)
+
+    def test_deleting_invoice_moves_payment_to_next_invoice(self):
+        next_invoice = create_test_supplier_invoice(
+            supplier=self.supplier, total_amount=Decimal("150")
+        )
+        self.invoice.delete()
+        next_invoice.refresh_from_db()
+        self.assertEqual(next_invoice.paid_amount, Decimal("100"))
+        self.assertEqual(next_invoice.status, "PARTIALLY_PAID")
+        self.assertFalse(SupplierPaymentAllocation.all_objects.filter(invoice=self.invoice).exists())
+        self.assertEqual(SupplierPaymentAllocation.objects.get().invoice_id, next_invoice.pk)
+
+    def test_deleting_last_invoice_releases_payment_and_restore_reallocates(self):
+        self.invoice.delete()
+        self.payment.refresh_from_db()
+        self.assertEqual(self.payment.unallocated_amount, Decimal("100"))
+        self.assertFalse(SupplierPaymentAllocation.all_objects.exists())
+        self.invoice.restore()
+        self.invoice.refresh_from_db()
+        self.payment.refresh_from_db()
+        self.assertEqual(self.invoice.paid_amount, Decimal("100"))
+        self.assertEqual(self.invoice.status, "PAID")
+        self.assertEqual(self.payment.unallocated_amount, Decimal("0"))
+
+    def test_deleting_one_payment_recalculates_partial_invoice(self):
+        extra = SupplierPayment.objects.create(
+            supplier=self.supplier, amount=Decimal("40"), method="CASH"
+        )
+        self.payment.delete()
+        self.invoice.refresh_from_db()
+        extra.refresh_from_db()
+        self.assertEqual(self.invoice.paid_amount, Decimal("40"))
+        self.assertEqual(self.invoice.status, "PARTIALLY_PAID")
+        self.assertEqual(extra.unallocated_amount, Decimal("0"))
+        self.assertEqual(SupplierPaymentAllocation.objects.get().payment_id, extra.pk)
+
+    def test_reallocation_is_repeatable_and_keeps_other_suppliers_untouched(self):
+        other = create_test_supplier()
+        other_invoice = create_test_supplier_invoice(supplier=other)
+        other_payment = SupplierPayment.objects.create(
+            supplier=other, amount=Decimal("50"), method="CASH"
+        )
+        other_allocation = SupplierPaymentAllocation.objects.get(payment=other_payment)
+        self.payment.delete()
+        self.invoice.delete()
+        SupplierPaymentService.reallocate(self.supplier)
+        SupplierPaymentService.reallocate(self.supplier)
+        self.assertFalse(SupplierPaymentAllocation.all_objects.filter(payment=self.payment).exists())
+        self.assertTrue(SupplierPaymentAllocation.objects.filter(pk=other_allocation.pk).exists())
+        other_invoice.refresh_from_db()
+        self.assertEqual(other_invoice.paid_amount, Decimal("50"))

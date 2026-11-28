@@ -48,9 +48,6 @@ class SupplierPaymentService:
             .order_by("payment_date", "id")
         )
 
-        if not invoices or not payments:
-            return
-
         # Temporarily disconnect allocation-delete signal to prevent recursion
         from supplier.signals import (  # pylint: disable=import-outside-toplevel,cyclic-import
             reallocate_on_allocation_delete,
@@ -83,8 +80,8 @@ class SupplierPaymentService:
         """Internal: execute the FIFO allocation after signal disconnection."""
 
         # Delete existing allocations for this supplier
-        SupplierPaymentAllocation.objects.filter(
-            payment__supplier=supplier, payment__is_deleted=False
+        SupplierPaymentAllocation.all_objects.filter(
+            payment__supplier=supplier
         ).delete()
 
         # Reset invoice states

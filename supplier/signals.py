@@ -53,20 +53,30 @@ def reallocate_on_payment_change(sender, instance, created, **kwargs):  # pylint
 
 @receiver(pre_save, sender=SupplierInvoice)
 def track_invoice_changes(sender, instance, **kwargs):  # pylint: disable=unused-argument
-    """Track old total_amount before saving for change detection."""
+    """Track invoice amount and soft-delete state before saving."""
     if instance.pk:
         try:
-            old_instance = SupplierInvoice.objects.get(pk=instance.pk)
+            old_instance = SupplierInvoice.all_objects.get(pk=instance.pk)
             instance._old_total_amount = old_instance.total_amount  # pylint: disable=protected-access
+            instance._old_is_deleted = old_instance.is_deleted  # pylint: disable=protected-access
         except SupplierInvoice.DoesNotExist:
             instance._old_total_amount = None  # pylint: disable=protected-access
+            instance._old_is_deleted = None  # pylint: disable=protected-access
+    else:
+        instance._old_total_amount = None  # pylint: disable=protected-access
+        instance._old_is_deleted = None  # pylint: disable=protected-access
 
 
 @receiver(post_save, sender=SupplierInvoice)
 def reallocate_on_invoice_change(sender, instance, created, **kwargs):  # pylint: disable=unused-argument
-    """When an invoice is created or total changes, reallocate via service layer."""
+    """Reallocate when an invoice is created, changed, deleted, or restored."""
     old_total = getattr(instance, "_old_total_amount", None)  # pylint: disable=protected-access
-    if created or (old_total is not None and old_total != instance.total_amount):
+    old_is_deleted = getattr(instance, "_old_is_deleted", None)
+    if (
+        created
+        or (old_total is not None and old_total != instance.total_amount)
+        or (old_is_deleted is not None and old_is_deleted != instance.is_deleted)
+    ):
         SupplierPaymentService.reallocate(instance.supplier)
 
 
