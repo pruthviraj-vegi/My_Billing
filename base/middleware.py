@@ -1,12 +1,76 @@
 """Custom middleware for authentication, session metadata, and inactivity logout."""
 
 import re
+import logging
 from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.contrib.auth import logout
+from django.core.cache import cache
+from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
+from django.utils.deprecation import MiddlewareMixin
+
+
+logger = logging.getLogger(__name__)
+
+
+class LoginThrottleMiddleware(MiddlewareMixin):
+    """Reserve login attempts atomically before normal or admin authentication."""
+
+    @staticmethod
+    def _increment(key, window):
+        """Start a fixed-window counter; tolerate expiry between add and incr."""
+        for _ in range(2):
+            cache.add(key, 0, timeout=window)
+            try:
+                return cache.incr(key)
+            except ValueError:
+                continue
+        raise RuntimeError("Login throttle counter unavailable")
+
+    @staticmethod
+    def _key(kind, value):
+        digest = salted_hmac("login-throttle", value).hexdigest()
+        return f"login-throttle:{kind}:{digest}"
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        match = request.resolver_match
+        if request.method != "POST" or not match or match.view_name not in {"base:login", "admin:login"}:
+            return None
+        window = settings.LOGIN_THROTTLE_WINDOW
+        ip = request.META.get("REMOTE_ADDR") or "unknown"
+        phone = request.POST.get("username", "").strip()
+        ip_key = self._key("ip", ip)
+        pair_key = self._key("pair", f"{ip}|{phone}")
+        try:
+            ip_attempts = self._increment(ip_key, window)
+            limited = ip_attempts > settings.LOGIN_THROTTLE_IP_LIMIT
+            if not limited:
+                limited = self._increment(pair_key, window) > settings.LOGIN_THROTTLE_PAIR_LIMIT
+        except Exception:
+            logger.error("Login throttle cache unavailable")
+            return HttpResponse("Sign-in is temporarily unavailable. Please try again shortly.",
+                                status=503, headers={"Retry-After": "60"})
+        if limited:
+            return HttpResponse("Too many sign-in attempts. Please wait before trying again.",
+                                status=429, headers={"Retry-After": str(window)})
+        request._login_throttle_pair_key = pair_key
+        return None
+
+    def process_response(self, request, response):
+        pair_key = getattr(request, "_login_throttle_pair_key", None)
+        if (
+            pair_key and response.status_code == 302 and request.user.is_authenticated
+            and str(request.user.phone_number) == request.POST.get("username", "").strip()
+        ):
+            try:
+                cache.delete(pair_key)
+            except Exception:
+                logger.error("Could not clear successful login throttle counter")
+        return response
 
 
 def _is_exempt_path(path):

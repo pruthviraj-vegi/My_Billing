@@ -56,6 +56,7 @@ class CustomLoginForm(AuthenticationForm):
         label="Phone Number",
     )
     password = forms.CharField(
+        strip=False,
         widget=forms.PasswordInput(
             attrs={"class": "form-input", "placeholder": "Enter your password"}
         ),
@@ -74,7 +75,7 @@ class CustomLoginForm(AuthenticationForm):
 
         if phone_number and password:
             # Try to authenticate with phone number
-            user = authenticate(username=phone_number, password=password)
+            user = authenticate(self.request, username=phone_number, password=password)
             if user is None:
                 raise forms.ValidationError(
                     "Invalid phone number or password. Please try again."

@@ -571,7 +571,7 @@ def reset_user_password(request, user_id):
     user = get_object_or_404(User, id=user_id)
 
     if request.method == "POST":
-        form = PasswordResetForm(request.POST)
+        form = PasswordResetForm(request.POST, user=user)
         if form.is_valid():
             new_password = form.cleaned_data["new_password"]
             user.set_password(new_password)
@@ -581,7 +581,7 @@ def reset_user_password(request, user_id):
             )
             return redirect("user:detail", pk=user_id)
     else:
-        form = PasswordResetForm()
+        form = PasswordResetForm(user=user)
 
     context = {
         "form": form,

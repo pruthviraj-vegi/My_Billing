@@ -12,11 +12,14 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .models import CustomUser
+from .forms import AdminCustomUserCreationForm
 
 
 @admin.register(CustomUser)
 class CustomUserAdmin(UserAdmin):
     """Admin interface for CustomUser model."""
+
+    add_form = AdminCustomUserCreationForm
 
     # Define the fields to display in the list view
     list_display = (
@@ -118,14 +121,6 @@ class CustomUserAdmin(UserAdmin):
         )
 
     remove_staff.short_description = "Remove staff status from selected users"
-
-    # Override save method to ensure proper password hashing
-    def save_model(self, request, obj, form, change):
-        if not change:  # Creating new user
-            obj.set_password(obj.password)
-        elif "password" in form.changed_data:  # Password was changed
-            obj.set_password(obj.password)
-        super().save_model(request, obj, form, change)
 
 
 # Customize admin site

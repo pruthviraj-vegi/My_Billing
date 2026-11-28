@@ -1,11 +1,12 @@
 """Unit tests for user app (CustomUser, CustomUserManager, Salary, Transaction, and User views)."""
 
 from decimal import Decimal
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from Billing.tests.helpers import create_test_user
+from Billing.settings import STRONG_PASSWORD_VALIDATORS
 from user.models import CustomUser, Salary, Transaction
 
 
@@ -292,3 +293,128 @@ class UserViewsTestCase(TestCase):
         res_sort = self.client.get(reverse("user:fetch"), {"sort": "full_name"})
         self.assertEqual(res_sort.status_code, 200)
 
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=STRONG_PASSWORD_VALIDATORS)
+class PasswordProtectionTests(TestCase):
+    """Password policy must protect reset and admin-created accounts."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.admin = create_test_user(is_staff=True, is_superuser=True)
+        self.user = create_test_user(first_name="HarborCedarRidge")
+        self.client.force_login(self.admin)
+
+    def test_password_rules_reject_short_common_and_numeric_values(self):
+        from user.forms import PasswordResetForm
+        for password, code in (("1234", "password_too_short"),
+                               ("password", "password_too_common"),
+                               ("1234567890123456", "password_entirely_numeric")):
+            with self.subTest(password=password):
+                form = PasswordResetForm({"new_password": password, "confirm_password": password}, user=self.user)
+                self.assertFalse(form.is_valid())
+                self.assertIn(code, [error.code for error in form.errors.as_data()["new_password"]])
+
+    def test_password_similarity_uses_target_user(self):
+        from user.forms import PasswordResetForm
+        form = PasswordResetForm({"new_password": "HarborCedarRidge",
+            "confirm_password": "HarborCedarRidge"}, user=self.user)
+        self.assertFalse(form.is_valid())
+        self.assertIn("password_too_similar", [e.code for e in form.errors.as_data()["new_password"]])
+
+    def test_strong_phrase_and_matching_confirmation(self):
+        from user.forms import PasswordResetForm
+        password = "Cedar river moonlight 57!"
+        form = PasswordResetForm({"new_password": password, "confirm_password": password}, user=self.user)
+        self.assertTrue(form.is_valid(), form.errors)
+        mismatch = PasswordResetForm({"new_password": password, "confirm_password": password + "other"}, user=self.user)
+        self.assertFalse(mismatch.is_valid())
+
+    def test_weak_password_reset_leaves_hash_unchanged(self):
+        before = self.user.password
+        response = self.client.post(reverse("user:reset_password", args=[self.user.pk]),
+            {"new_password": "1234", "confirm_password": "1234"})
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, before)
+        self.assertContains(response, "12 characters")
+        self.assertNotContains(response, 'Simple passwords like')
+
+    def test_strong_password_reset_changes_hash_and_preserves_spaces(self):
+        password = "  Cedar river moonlight 57!  "
+        response = self.client.post(reverse("user:reset_password", args=[self.user.pk]),
+            {"new_password": password, "confirm_password": password})
+        self.assertEqual(response.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(password))
+        self.assertFalse(self.user.check_password(password.strip()))
+
+    def test_reset_still_requires_permission(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("user:reset_password", args=[self.admin.pk]),
+            {"new_password": "Cedar river moonlight 57!", "confirm_password": "Cedar river moonlight 57!"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_creation_rejects_weak_password(self):
+        from user.forms import AdminCustomUserCreationForm
+        form = AdminCustomUserCreationForm({"phone_number": "7777777777", "first_name": "NewStaff",
+            "password1": "1234", "password2": "1234"})
+        self.assertFalse(form.is_valid())
+        self.assertIn("password2", form.errors)
+
+    def test_admin_created_password_is_hashed_exactly_once(self):
+        from django.contrib.admin.sites import AdminSite
+        from django.test import RequestFactory
+        from user.forms import AdminCustomUserCreationForm
+        from user.admin import CustomUserAdmin
+        password = "Cedar river moonlight 57!"
+        form = AdminCustomUserCreationForm({"phone_number": "7777777777", "first_name": "NewStaff",
+            "password1": password, "password2": password})
+        self.assertTrue(form.is_valid(), form.errors)
+        user = form.save(commit=False)
+        CustomUserAdmin(CustomUser, AdminSite()).save_model(RequestFactory().post("/"), user, form, change=False)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(password))
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=[])
+class PersonalPasswordTests(TestCase):
+    """Personal mode accepts simple passwords while retaining matching and hashing."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.admin = create_test_user(is_staff=True, is_superuser=True)
+        self.user = create_test_user()
+
+    def test_simple_password_accepted_and_confirmation_still_required(self):
+        from user.forms import PasswordResetForm
+        form = PasswordResetForm({"new_password": "1234", "confirm_password": "1234"}, user=self.user)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIn("1234", " ".join(form.password_requirements))
+        mismatch = PasswordResetForm({"new_password": "1234", "confirm_password": "different"}, user=self.user)
+        self.assertFalse(mismatch.is_valid())
+        blank = PasswordResetForm({"new_password": "", "confirm_password": ""}, user=self.user)
+        self.assertFalse(blank.is_valid())
+
+    def test_reset_to_1234_and_login_works(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("user:reset_password", args=[self.user.pk]),
+            {"new_password": "1234", "confirm_password": "1234"})
+        self.assertEqual(response.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("1234"))
+        self.assertNotEqual(self.user.password, "1234")
+        self.client.logout()
+        response = self.client.post(reverse("base:login"),
+            {"username": self.user.phone_number, "password": "1234"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+
+    def test_admin_creation_accepts_1234(self):
+        from user.forms import AdminCustomUserCreationForm
+        form = AdminCustomUserCreationForm({"phone_number": "7777777777", "first_name": "PersonalStaff",
+            "password1": "1234", "password2": "1234"})
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertTrue(form.save().check_password("1234"))

@@ -5,6 +5,8 @@ Forms for user management and related models.
 import logging
 
 from django import forms
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.password_validation import validate_password, password_validators_help_texts
 from django.utils import timezone
 
 from base.forms import ThemedFormMixin
@@ -126,11 +128,20 @@ class CustomUserForm(forms.ModelForm):
         return email or None  # Convert empty string to None
 
 
+class AdminCustomUserCreationForm(UserCreationForm):
+    """Validate and hash new admin-created users with the custom account model."""
+
+    class Meta(UserCreationForm.Meta):
+        model = CustomUser
+        fields = ("phone_number", "first_name", "email", "groups")
+
+
 class PasswordResetForm(forms.Form):
-    """Simple password reset form with minimal validation."""
+    """Validate new passwords against the configured policy and target account."""
 
     new_password = forms.CharField(
         max_length=128,
+        strip=False,
         widget=forms.PasswordInput(
             attrs={
                 "placeholder": "Enter new password",
@@ -142,6 +153,7 @@ class PasswordResetForm(forms.Form):
 
     confirm_password = forms.CharField(
         max_length=128,
+        strip=False,
         widget=forms.PasswordInput(
             attrs={
                 "placeholder": "Confirm new password",
@@ -150,7 +162,11 @@ class PasswordResetForm(forms.Form):
         label="Confirm Password",
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        self.password_requirements = password_validators_help_texts() or [
+            "Enter a non-empty password. Simple passwords such as 1234 are allowed."
+        ]
         super().__init__(*args, **kwargs)
 
         # Add required field indicators
@@ -182,10 +198,11 @@ class PasswordResetForm(forms.Form):
         return cleaned_data
 
     def clean_new_password(self):
-        """Validate that the new password is provided."""
+        """Apply the configured password policy to the target account."""
         new_password = self.cleaned_data.get("new_password")
         if not new_password:
             raise forms.ValidationError("Password is required.")
+        validate_password(new_password, user=self.user)
         return new_password
 
 

@@ -93,6 +93,7 @@ MIDDLEWARE = [
     "api.middleware.APITokenMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "base.middleware.LoginThrottleMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Custom middleware should come after standard Django middleware
@@ -181,7 +182,24 @@ else:
 # Password validation - Enhanced for billing application
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 
-AUTH_PASSWORD_VALIDATORS = []
+STRONG_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+        "OPTIONS": {"user_attributes": ["phone_number", "first_name", "last_name", "email"]},
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+ENFORCE_STRONG_PASSWORDS = config("ENFORCE_STRONG_PASSWORDS", cast=bool, default=False)
+AUTH_PASSWORD_VALIDATORS = STRONG_PASSWORD_VALIDATORS if ENFORCE_STRONG_PASSWORDS else []
+
+LOGIN_THROTTLE_WINDOW = config("LOGIN_THROTTLE_WINDOW", cast=int, default=15 * 60)
+LOGIN_THROTTLE_PAIR_LIMIT = config("LOGIN_THROTTLE_PAIR_LIMIT", cast=int, default=5)
+LOGIN_THROTTLE_IP_LIMIT = config("LOGIN_THROTTLE_IP_LIMIT", cast=int, default=30)
 
 
 # Internationalization
