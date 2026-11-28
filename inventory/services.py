@@ -44,12 +44,26 @@ class InventoryService:
     """Service class for inventory operations"""
 
     @staticmethod
+    def _lock_variant(variant):
+        """Refresh the caller's instance while holding its row lock until commit."""
+        locked = ProductVariant.objects.select_for_update().get(pk=variant.pk)
+        for field in ProductVariant._meta.concrete_fields:
+            setattr(variant, field.attname, getattr(locked, field.attname))
+
+    @staticmethod
+    def lock_variants(variant_ids):
+        """Acquire multi-item stock locks in primary-key order inside a transaction."""
+        list(ProductVariant.objects.filter(pk__in=variant_ids)
+             .order_by("pk").select_for_update())
+
+    @staticmethod
     def apply_discount(variant, percentage, user=None):
         """Apply discount and log the change"""
         if 0 <= percentage <= 100:
             with transaction.atomic():
+                InventoryService._lock_variant(variant)
                 variant.discount_percentage = percentage
-                variant.save()
+                variant.save(update_fields=["discount_percentage", "updated_at"])
 
                 InventoryLog.objects.create(
                     variant=variant,
@@ -64,6 +78,7 @@ class InventoryService:
     def update_quantity(variant, change, user=None, notes="", supplier_invoice=None):
         """Safely update quantity and create log entry"""
         with transaction.atomic():
+            InventoryService._lock_variant(variant)
             new_quantity = variant.quantity + change
             variant.quantity = new_quantity
             variant.save()
@@ -83,6 +98,7 @@ class InventoryService:
     def adjust_in_quantity(variant, change, user=None, notes="", supplier_invoice=None):
         """Adjust quantity and create log entry"""
         with transaction.atomic():
+            InventoryService._lock_variant(variant)
             if change == 0:
                 raise ValueError("Quantity change cannot be zero")
 
@@ -105,6 +121,7 @@ class InventoryService:
     def adjust_out_quantity(variant, change, user=None, notes="", supplier_invoice=None):
         """Adjust quantity and create log entry"""
         with transaction.atomic():
+            InventoryService._lock_variant(variant)
             if change == 0:
                 raise ValueError("Quantity change cannot be zero")
 
@@ -133,6 +150,7 @@ class InventoryService:
         """Create initial log entry for a new variant"""
         try:
             with transaction.atomic():
+                InventoryService._lock_variant(variant)
                 inventory_log = InventoryLog.objects.create(
                     variant=variant,
                     created_by=user,
@@ -155,8 +173,10 @@ class InventoryService:
     _SENTINEL = object()
 
     @staticmethod
+    @transaction.atomic
     def update_initial_log(variant, user=None, notes="", supplier_invoice=_SENTINEL):
         """Update the initial inventory log entry for a variant"""
+        InventoryService._lock_variant(variant)
         log_data = InventoryLog.objects.filter(
             variant=variant,
             transaction_type=InventoryLog.TransactionTypes.INITIAL,
@@ -232,6 +252,7 @@ class InventoryService:
         """Update stock in log for a variant"""
         try:
             with transaction.atomic():
+                InventoryService._lock_variant(variant)
                 new_quantity = variant.quantity + quantity_change
                 variant.quantity = new_quantity
 
@@ -279,6 +300,7 @@ class InventoryService:
             dict: Result of sale process
         """
         with transaction.atomic():
+            InventoryService._lock_variant(variant)
             if quantity_sold <= 0:
                 raise ValueError("Sale quantity must be positive")
 
@@ -344,15 +366,16 @@ class InventoryService:
         insufficient_stock = False
 
         # Get available stock logs in FIFO order (oldest first)
-        available_logs = InventoryLog.objects.filter(
+        available_logs = InventoryLog.objects.select_for_update().filter(
             variant=variant,
             transaction_type__in=[
                 InventoryLog.TransactionTypes.STOCK_IN,
                 InventoryLog.TransactionTypes.INITIAL,
                 InventoryLog.TransactionTypes.RETURN,
+                InventoryLog.TransactionTypes.CANCEL,
             ],
             remaining_quantity__gt=0,
-        ).order_by("timestamp")
+        ).order_by("timestamp", "pk")
 
         # Allocate from available stock logs
         current_variant_quantity = variant.quantity
@@ -429,132 +452,89 @@ class InventoryService:
         }
 
     @staticmethod
-    def return_sale(
-        variant,
-        quantity_returned,
-        user=None,
-        invoice_item=None,
-        notes="",
-    ):
-        """Process a customer return and restore inventory
-
-        Args:
-            variant: The returned variant
-            quantity_returned: Amount returned
-            user: User processing return
-            invoice_item: Associated invoice item
-            notes: Return notes
-
-        Returns:
-            dict: Return processing results
-        """
-        with transaction.atomic():
-            if quantity_returned <= 0:
-                raise ValueError("Return quantity must be positive")
-
-            selling_price = invoice_item.unit_price if invoice_item else variant.final_price
-
-            new_quantity = variant.quantity + quantity_returned
-            variant.quantity = new_quantity
-            variant.save()
-
-            inventory_log = InventoryLog.objects.filter(
-                variant=variant,
-                transaction_type=InventoryLog.TransactionTypes.SALE,
-                quantity_change__lt=quantity_returned,
-                invoice_item=invoice_item,
-            ).first()
-
-            supplier_invoice = None
-            if inventory_log:
-                supplier_invoice = inventory_log.supplier_invoice
-
-            InventoryLog.objects.create(
-                variant=variant,
-                transaction_type=InventoryLog.TransactionTypes.RETURN,
-                quantity_change=quantity_returned,
-                invoice_item=invoice_item,
-                remaining_quantity=quantity_returned,
-                created_by=user,
-                new_quantity=new_quantity,
-                supplier_invoice=supplier_invoice,
-                selling_price=selling_price,
-                total_value=quantity_returned * selling_price,
-                purchase_price=variant.purchase_price,
-                notes=notes
-                or f"Customer return: {quantity_returned} units{f' for {invoice_item}' if invoice_item else ''}",
-            )
-
-            return {
-                "success": True,
-                "quantity_returned": quantity_returned,
-                "new_stock": new_quantity,
-                "refund_amount": quantity_returned * variant.final_price,
-            }
+    def return_sale(variant, quantity_returned, user=None, invoice_item=None, notes=""):
+        """Restore returned units using the original sale's cost fragments."""
+        return InventoryService._restore_sale(
+            variant, quantity_returned, InventoryLog.TransactionTypes.RETURN,
+            "quantity_returned", user, invoice_item, notes,
+        )
 
     @staticmethod
-    def cancelled_sale(
-        variant,
-        quantity_cancelled,
-        user=None,
-        invoice_item=None,
-        notes="",
-    ):
-        """Process a customer cancellation and restore inventory
+    def cancelled_sale(variant, quantity_cancelled, user=None, invoice_item=None, notes=""):
+        """Restore unsurrendered sold units after an invoice cancellation."""
+        return InventoryService._restore_sale(
+            variant, quantity_cancelled, InventoryLog.TransactionTypes.CANCEL,
+            "quantity_cancelled", user, invoice_item, notes,
+        )
 
-        Args:
-            variant: The cancelled variant
-            quantity_cancelled: Amount cancelled
-            user: User processing cancellation
-            invoice_item: Associated invoice item
-            notes: Cancellation notes
+    @staticmethod
+    @transaction.atomic
+    def _restore_sale(variant, quantity, transaction_type, result_key,
+                      user=None, invoice_item=None, notes=""):
+        """Restore sale fragments at their recorded costs, oldest fragment first.
 
-        Returns:
-            dict: Cancellation processing results
+        RETURN/CANCEL source_inventory_log points to the reversed SALE fragment.
+        New restoration layers can themselves be consumed by later FIFO sales.
         """
-        with transaction.atomic():
-            if quantity_cancelled <= 0:
-                raise ValueError("Return quantity must be positive")
-
-            selling_price = invoice_item.unit_price if invoice_item else variant.final_price
-
-            new_quantity = variant.quantity + quantity_cancelled
-            variant.quantity = new_quantity
-            variant.save()
-
-            inventory_log = InventoryLog.objects.filter(
-                variant=variant,
-                transaction_type=InventoryLog.TransactionTypes.SALE,
-                quantity_change__lt=quantity_cancelled,
-                invoice_item=invoice_item,
-            ).first()
-
-            supplier_invoice = None
-            if inventory_log:
-                supplier_invoice = inventory_log.supplier_invoice
-
-            InventoryLog.objects.create(
-                variant=variant,
-                transaction_type=InventoryLog.TransactionTypes.CANCEL,
-                quantity_change=quantity_cancelled,  # Positive for returns
-                invoice_item=invoice_item,
-                remaining_quantity=quantity_cancelled,
-                created_by=user,
-                new_quantity=new_quantity,
-                supplier_invoice=supplier_invoice,
-                selling_price=selling_price,
-                total_value=quantity_cancelled * selling_price,
-                purchase_price=variant.purchase_price,
-                notes=notes
-                or f"Customer cancel: {quantity_cancelled} units{f' for {invoice_item}' if invoice_item else ''}",
-            )
-
-            return {
-                "success": True,
-                "quantity_cancelled": quantity_cancelled,
-                "new_stock": new_quantity,
-                "refund_amount": quantity_cancelled * variant.final_price,
-            }
+        quantity = Decimal(str(quantity))
+        if quantity <= 0:
+            raise ValueError("Return quantity must be positive")
+        InventoryService._lock_variant(variant)
+        if invoice_item and invoice_item.product_variant_id != variant.pk:
+            raise ValueError("Invoice item does not belong to this variant")
+        selling_price = invoice_item.unit_price if invoice_item else variant.final_price
+        restored = InventoryLog.objects.filter(
+            variant=variant, invoice_item=invoice_item,
+            transaction_type__in=[InventoryLog.TransactionTypes.RETURN,
+                                  InventoryLog.TransactionTypes.CANCEL],
+        )
+        sale_logs = list(InventoryLog.objects.select_for_update().filter(
+            variant=variant, invoice_item=invoice_item,
+            transaction_type=InventoryLog.TransactionTypes.SALE,
+        ).order_by("timestamp", "pk")) if invoice_item else []
+        fragments = []
+        if sale_logs:
+            # Old returns had no sale link; reserve their quantities in FIFO order.
+            legacy_restored = restored.filter(source_inventory_log__isnull=True).aggregate(
+                total=Sum("quantity_change"))["total"] or Decimal("0")
+            linked = dict(restored.exclude(source_inventory_log__isnull=True)
+                          .values_list("source_inventory_log_id")
+                          .annotate(total=Sum("quantity_change")))
+            remaining = quantity
+            for sale in sale_logs:
+                available = max(-sale.quantity_change - linked.get(sale.pk, Decimal("0")), Decimal("0"))
+                skipped = min(available, legacy_restored)
+                legacy_restored -= skipped
+                available -= skipped
+                amount = min(remaining, available)
+                if amount > 0:
+                    fragments.append((amount, sale.purchase_price, sale.supplier_invoice_id, sale))
+                    remaining -= amount
+            if remaining > 0:
+                raise ValueError("Return exceeds the remaining sold quantity")
+        else:
+            if invoice_item:
+                already_restored = restored.aggregate(total=Sum("quantity_change"))["total"] or Decimal("0")
+                if quantity + already_restored > invoice_item.quantity:
+                    raise ValueError("Return exceeds the remaining sold quantity")
+            # Legacy invoices have no recoverable FIFO split; use their saved cost.
+            cost = invoice_item.purchase_price if invoice_item else variant.purchase_price
+            fragments.append((quantity, cost, None, None))
+        logs = []
+        for amount, cost, supplier_id, sale in fragments:
+            variant.quantity += amount
+            logs.append(InventoryLog.objects.create(
+                variant=variant, transaction_type=transaction_type,
+                quantity_change=amount, remaining_quantity=amount,
+                new_quantity=variant.quantity, invoice_item=invoice_item,
+                source_inventory_log=sale, purchase_price=cost,
+                supplier_invoice_id=supplier_id, selling_price=selling_price,
+                total_value=amount * selling_price, created_by=user,
+                notes=notes or f"{transaction_type}: {amount} units",
+            ))
+        variant.save(update_fields=["quantity", "updated_at"])
+        return {"success": True, result_key: quantity, "new_stock": variant.quantity,
+                "refund_amount": quantity * selling_price, "restoration_logs": logs}
 
     @staticmethod
     def damage_log(
@@ -567,6 +547,7 @@ class InventoryService:
     ):
         """Mark items as damaged and move them to damaged inventory"""
         with transaction.atomic():
+            InventoryService._lock_variant(variant)
             if quantity_damaged <= 0:
                 raise ValueError("Damaged quantity must be positive")
 
@@ -803,6 +784,8 @@ class InventoryService:
     ):
         """Link supplier invoice to initial/stock-in inventory log and propagate to child logs."""
         with transaction.atomic():
+            InventoryService._lock_variant(inventory_log.variant)
+            inventory_log.refresh_from_db()
             if inventory_log.transaction_type not in [
                 InventoryLog.TransactionTypes.INITIAL,
                 InventoryLog.TransactionTypes.STOCK_IN,
@@ -930,6 +913,7 @@ class DamageResolutionService:
                 raise ValueError(f"Cannot return — record is {record.get_status_display()}")
 
             variant = record.variant
+            InventoryService._lock_variant(variant)
             if record.quantity > variant.damaged_quantity:
                 raise ValueError(
                     f"Cannot return {record.quantity} units — only {variant.damaged_quantity} damaged units currently available."
@@ -958,6 +942,7 @@ class DamageResolutionService:
                 raise ValueError(f"Cannot write off — record is {record.get_status_display()}")
 
             variant = record.variant
+            InventoryService._lock_variant(variant)
             if record.quantity > variant.damaged_quantity:
                 raise ValueError(
                     f"Cannot write off {record.quantity} units — only {variant.damaged_quantity} damaged units currently available."
@@ -999,6 +984,7 @@ class DamageResolutionService:
                 raise ValueError(f"Cannot repair — record is {record.get_status_display()}")
 
             variant = record.variant
+            InventoryService._lock_variant(variant)
             if record.quantity > variant.damaged_quantity:
                 raise ValueError(
                     f"Cannot repair {record.quantity} units — only {variant.damaged_quantity} damaged units currently available."
@@ -1751,6 +1737,7 @@ class BulkUploadService:
                         batch.supplier_invoice,
                     )
                 else:
+                    InventoryService._lock_variant(variant)
                     if item.quantity > 0:
                         InventoryService.update_stock_in_log(
                             variant=variant,

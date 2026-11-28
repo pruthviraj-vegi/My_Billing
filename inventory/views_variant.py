@@ -394,6 +394,12 @@ class EditProductVariant(RequiredPermissionMixin, UpdateView):
     model = ProductVariant
     title = "Edit Product Variant"
 
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        """Lock the variant before form binding to avoid stale full-row writes."""
+        InventoryService.lock_variants([kwargs["pk"]])
+        return super().post(request, *args, **kwargs)
+
     def get_queryset(self):
         """Optimize variant queries with related product, category, cloth type, and attributes."""
         return (

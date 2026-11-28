@@ -607,9 +607,10 @@ class CreateProduct(RequiredPermissionMixin, View):
 
 
 @required_permission("inventory.change_productvariant")
+@transaction.atomic
 def variant_update(request, pk):
     """Update product variant details"""
-    variant = get_object_or_404(ProductVariant, pk=pk)
+    variant = get_object_or_404(ProductVariant.objects.select_for_update(), pk=pk)
 
     if request.method == "POST":
         form = VariantForm(request.POST, instance=variant)
@@ -2037,6 +2038,7 @@ def barcode_lookup(request):
 
 
 @required_permission("inventory.change_productvariant")
+@transaction.atomic
 def inventory_price_update_save(request):
     """AJAX endpoint: update MRP and discount_percentage for a variant.
 
@@ -2063,7 +2065,7 @@ def inventory_price_update_save(request):
         data["discount_percentage"] = data["discount_percentage"].replace(",", "").strip()
 
     try:
-        variant = ProductVariant.objects.get(pk=variant_id, is_deleted=False)
+        variant = ProductVariant.objects.select_for_update().get(pk=variant_id, is_deleted=False)
     except ProductVariant.DoesNotExist:
         return JsonResponse({"status": "error", "message": "Variant not found"}, status=404)
 

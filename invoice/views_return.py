@@ -184,6 +184,10 @@ class ReturnInvoiceCreateView(RequiredPermissionMixin, CreateView):
             # Check if a pending return invoice already exists for this invoice
             invoice = form.cleaned_data.get("invoice")
             if invoice:
+                invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+                if invoice.is_cancelled:
+                    form.add_error("invoice", "Cannot return a cancelled invoice.")
+                    return self.form_invalid(form)
                 existing_return = ReturnInvoice.objects.filter(
                     invoice=invoice, status=RefundStatusChoices.PENDING
                 ).first()
@@ -333,7 +337,9 @@ def create_auto_return_invoice(request, invoice_id):
     """Automatically create a return invoice with all items from an invoice."""
     try:
 
-        invoice = get_object_or_404(Invoice, id=invoice_id)
+        invoice = get_object_or_404(Invoice.objects.select_for_update(), id=invoice_id)
+        if invoice.is_cancelled:
+            return JsonResponse({"success": False, "error": "Cannot return a cancelled invoice."})
 
         invoice_items = InvoiceItem.objects.filter(invoice=invoice)
 
@@ -401,6 +407,10 @@ def update_return_item(request, item_id):
 
     try:
         item = ReturnInvoiceItem.objects.get(id=item_id)
+        parent = ReturnInvoice.objects.select_related(None).select_for_update().get(pk=item.return_invoice_id)
+        if parent.status != RefundStatusChoices.PENDING:
+            return JsonResponse({"success": False, "error": "Only pending returns can be edited."})
+        item.refresh_from_db()
 
         # Get data from request
         quantity_returned = request.POST.get("quantity_returned", "0")
@@ -474,7 +484,11 @@ def submit_return_invoice(request, pk):
         return JsonResponse({"success": False, "error": "Only POST method allowed"})
 
     try:
-        return_invoice = get_object_or_404(ReturnInvoice, pk=pk)
+        invoice_id = get_object_or_404(ReturnInvoice, pk=pk).invoice_id
+        invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
+        return_invoice = get_object_or_404(ReturnInvoice.objects.select_related(None).select_for_update(), pk=pk)
+        if invoice.is_cancelled:
+            return JsonResponse({"success": False, "error": "Cannot return a cancelled invoice."})
 
         # Check if return invoice is in valid state for submission
         if return_invoice.status != RefundStatusChoices.PENDING:
@@ -496,6 +510,7 @@ def submit_return_invoice(request, pk):
         # Check if there are any items to return
         items_to_return = return_items.filter(quantity_returned__gt=0)
 
+        InventoryService.lock_variants(items_to_return.values_list("product_variant_id", flat=True))
         for item in items_to_return:
             InventoryService.return_sale(
                 item.product_variant,
@@ -538,6 +553,7 @@ def submit_return_invoice(request, pk):
     except ReturnInvoice.DoesNotExist:
         return JsonResponse({"success": False, "error": "Return invoice not found"})
     except Exception as e:  # pylint: disable=broad-except
+        transaction.set_rollback(True)
         logger.error("Error submitting return invoice: %s", e)
         return JsonResponse({"success": False, "error": str(e)})
 

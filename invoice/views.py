@@ -806,9 +806,10 @@ class CreateInvoice(RequiredPermissionMixin, View):
         }
         return render(request, self.template_name, context)
 
+    @transaction.atomic
     def post(self, request, pk):
         """Process invoice creation from cart items."""
-        cart = get_object_or_404(Cart, id=pk)
+        cart = get_object_or_404(Cart.objects.select_for_update(), id=pk)
         cart_total = cart.total_amount  # cache to avoid repeated DB aggregate
         if int(cart_total) <= 0:
             messages.error(request, "Cart is empty")
@@ -823,6 +824,9 @@ class CreateInvoice(RequiredPermissionMixin, View):
                 invoice.created_by = request.user
                 invoice.save()
 
+                InventoryService.lock_variants(
+                    cart.cart_items.values_list("product_variant_id", flat=True)
+                )
                 for item in cart.cart_items.select_related(
                     "product_variant__product"
                 ).all():

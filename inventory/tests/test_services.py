@@ -2,7 +2,10 @@
 
 from decimal import Decimal
 
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, TransactionTestCase, skipUnlessDBFeature
+from django.db import connections
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from django.utils import timezone
 
 from inventory.services import (
@@ -15,6 +18,8 @@ from inventory.services import (
 )
 from inventory.models import Category, InventoryLog, DamagedItemRecord, VariantMedia
 from Billing.tests.helpers import (
+    create_test_invoice,
+    create_test_customer,
     create_test_user,
     create_test_product,
     create_test_variant,
@@ -813,3 +818,121 @@ class MediaGalleryServicesTests(TestCase):
         self.assertEqual(results.first(), self.m3)
 
 
+
+
+class CostLayerRestorationTests(TestCase):
+    """Return/cancellation costs must follow sold fragments, not current prices."""
+
+    def setUp(self):
+        from invoice.models import InvoiceItem
+        self.user = create_test_user()
+        self.variant = create_test_variant(quantity=Decimal("2"), purchase_price=Decimal("100"), user=self.user)
+        supplier = create_test_supplier(user=self.user)
+        self.first_supplier = create_test_supplier_invoice(supplier=supplier)
+        self.second_supplier = create_test_supplier_invoice(supplier=supplier)
+        InventoryService.create_initial_log(self.variant, self.user, supplier_invoice=self.first_supplier)
+        InventoryService.update_stock_in_log(self.variant, Decimal("3"), self.user,
+            supplier_invoice=self.second_supplier, purchase_price=Decimal("200"))
+        invoice = create_test_invoice(customer=create_test_customer(created_by=self.user),
+            sold_by=self.user, created_by=self.user)
+        self.item = InvoiceItem.objects.create(invoice=invoice, product_variant=self.variant,
+            quantity=Decimal("4"), unit_price=Decimal("300"), purchase_price=Decimal("200"), mrp=Decimal("300"))
+        InventoryService.sale(self.variant, Decimal("4"), self.user, self.item)
+        self.variant.purchase_price = Decimal("999")
+        self.variant.save(update_fields=["purchase_price"])
+
+    def test_partial_return_and_cancellation_preserve_split_costs_and_supplier(self):
+        returned = InventoryService.return_sale(self.variant, Decimal("3"), self.user, self.item)
+        self.assertEqual([(log.quantity_change, log.purchase_price, log.supplier_invoice_id)
+            for log in returned["restoration_logs"]],
+            [(Decimal("2"), Decimal("100"), self.first_supplier.pk),
+             (Decimal("1"), Decimal("200"), self.second_supplier.pk)])
+        cancelled = InventoryService.cancelled_sale(self.variant, Decimal("1"), self.user, self.item)
+        log = cancelled["restoration_logs"][0]
+        self.assertEqual(log.purchase_price, Decimal("200"))
+        self.assertEqual(log.supplier_invoice_id, self.second_supplier.pk)
+        self.assertEqual(log.source_inventory_log.transaction_type, "SALE")
+        self.assertEqual(returned["refund_amount"], Decimal("900"))
+        # Original leftover unit + three returned units + one cancelled unit.
+        sale = InventoryService.sale(self.variant, Decimal("5"), self.user)
+        self.assertEqual(sale["cogs"], Decimal("800"))
+        self.assertFalse(sale["insufficient_stock_warning"])
+
+    def test_repeated_restoration_cannot_exceed_sold_quantity(self):
+        InventoryService.return_sale(self.variant, Decimal("3"), self.user, self.item)
+        before = InventoryLog.objects.count()
+        with self.assertRaises(ValueError):
+            InventoryService.cancelled_sale(self.variant, Decimal("2"), self.user, self.item)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.quantity, Decimal("4"))
+        self.assertEqual(InventoryLog.objects.count(), before)
+
+    def test_stale_variant_cannot_overwrite_sale_or_receipt(self):
+        from inventory.models import ProductVariant
+        stale = ProductVariant.objects.get(pk=self.variant.pk)
+        InventoryService.sale(self.variant, Decimal("1"), self.user)
+        InventoryService.update_stock_in_log(stale, Decimal("2"), self.user)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.quantity, Decimal("2"))
+
+    def test_legacy_unlinked_return_reserves_already_restored_quantity(self):
+        InventoryLog.objects.create(variant=self.variant, invoice_item=self.item,
+            transaction_type="RETURN", quantity_change=Decimal("2"), remaining_quantity=Decimal("2"))
+        result = InventoryService.return_sale(self.variant, Decimal("2"), self.user, self.item)
+        self.assertEqual(len(result["restoration_logs"]), 1)
+        self.assertEqual(result["restoration_logs"][0].purchase_price, Decimal("200"))
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class StockConcurrencyTests(TransactionTestCase):
+    """Use independent database connections with stale snapshots in parallel."""
+
+    def setUp(self):
+        self.variant = create_test_variant(quantity=Decimal("10"), purchase_price=Decimal("100"))
+        InventoryService.create_initial_log(self.variant)
+
+    def parallel(self, operations):
+        from inventory.models import ProductVariant
+        barrier = Barrier(len(operations))
+        def run(operation):
+            try:
+                variant = ProductVariant.objects.get(pk=self.variant.pk)
+                barrier.wait(timeout=10)
+                return operation(variant)
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=len(operations)) as pool:
+            return list(pool.map(run, operations))
+
+    def test_parallel_sales_do_not_overwrite_quantity_or_share_fifo_units(self):
+        results = self.parallel([lambda v: InventoryService.sale(v, Decimal("7"))] * 2)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.quantity, Decimal("-4"))
+        self.assertEqual(sum(r["cogs"] for r in results), Decimal("1000"))
+        allocated = InventoryLog.objects.filter(transaction_type="SALE", source_inventory_log__isnull=False)
+        self.assertEqual(sum(log.allocated_quantity for log in allocated), Decimal("10"))
+        self.assertEqual(InventoryLog.objects.get(transaction_type="INITIAL").remaining_quantity, Decimal("0"))
+
+    def test_parallel_sale_and_receipt_keep_both_quantity_changes(self):
+        self.parallel([lambda v: InventoryService.sale(v, Decimal("7")),
+                       lambda v: InventoryService.update_stock_in_log(v, Decimal("5"))])
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.quantity, Decimal("8"))
+
+    def test_parallel_returns_cannot_restore_same_sold_quantity_twice(self):
+        from invoice.models import InvoiceItem
+        user = create_test_user()
+        invoice = create_test_invoice(customer=create_test_customer(created_by=user),
+            sold_by=user, created_by=user)
+        item = InvoiceItem.objects.create(invoice=invoice, product_variant=self.variant,
+            quantity=Decimal("10"), unit_price=Decimal("200"), purchase_price=Decimal("100"))
+        InventoryService.sale(self.variant, Decimal("10"), invoice_item=item)
+        def restore(v):
+            try:
+                InventoryService.return_sale(v, Decimal("7"), invoice_item=item)
+                return True
+            except ValueError:
+                return False
+        self.assertEqual(sorted(self.parallel([restore, restore])), [False, True])
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.quantity, Decimal("7"))

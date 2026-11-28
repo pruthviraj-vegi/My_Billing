@@ -47,6 +47,9 @@ class InvoiceCancellationService:
         from django.db.models.functions import Coalesce
         from inventory.services import InventoryService
 
+        locked_invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+        for field in Invoice._meta.concrete_fields:
+            setattr(invoice, field.attname, getattr(locked_invoice, field.attname))
         can_cancel, error_msg = invoice.can_be_cancelled()
         if not can_cancel:
             return False, error_msg
@@ -89,6 +92,9 @@ class InvoiceCancellationService:
             payment_type=invoice.payment_type,
         )
 
+        InventoryService.lock_variants(
+            InvoiceItem.objects.filter(invoice=invoice).values_list("product_variant_id", flat=True)
+        )
         invoice_items = InvoiceItem.objects.filter(invoice=invoice).select_related(
             "product_variant"
         ).prefetch_related(

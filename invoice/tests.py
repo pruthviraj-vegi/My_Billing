@@ -189,6 +189,82 @@ class InvoiceCancellationServiceTests(TestCase):
         self.assertEqual(self.variant.quantity, Decimal("56"))
 
 
+    def test_stale_invoice_cannot_cancel_twice(self):
+        inv = self._make_cancellable_invoice()
+        from invoice.models import Invoice
+        stale = Invoice.objects.get(pk=inv.pk)
+        self.assertTrue(InvoiceCancellationService.cancel(inv, self.user, "First")[0])
+        self.assertFalse(InvoiceCancellationService.cancel(stale, self.user, "Again")[0])
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.quantity, Decimal("60"))
+
+    def _return_request(self, data=None):
+        from django.test import RequestFactory
+        from unittest.mock import Mock
+        request = RequestFactory().post("/return/submit/", data or {})
+        self.user.has_perm = Mock(return_value=True)
+        request.user = self.user
+        return request
+
+    def test_duplicate_return_submission_does_not_restore_twice(self):
+        import json
+        from invoice.views_return import submit_return_invoice
+        inv = self._make_cancellable_invoice()
+        returned = self._make_return(inv, RefundStatusChoices.PENDING, "4")
+        first = submit_return_invoice(self._return_request(), returned.pk)
+        second = submit_return_invoice(self._return_request(), returned.pk)
+        self.assertTrue(json.loads(first.content)["success"])
+        self.assertFalse(json.loads(second.content)["success"])
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.quantity, Decimal("54"))
+
+    def test_approved_return_items_cannot_be_edited(self):
+        import json
+        from invoice.models import ReturnInvoiceItem
+        from invoice.views_return import update_return_item
+        inv = self._make_cancellable_invoice()
+        returned = self._make_return(inv, RefundStatusChoices.APPROVED, "4")
+        item = ReturnInvoiceItem.objects.get(return_invoice=returned)
+        response = update_return_item(self._return_request({"quantity_returned": "8"}), item.pk)
+        self.assertFalse(json.loads(response.content)["success"])
+        item.refresh_from_db()
+        self.assertEqual(item.quantity_returned, Decimal("4"))
+
+    def test_failed_multi_item_return_rolls_back_all_stock_changes(self):
+        import json
+        from unittest.mock import patch
+        from inventory.services import InventoryService
+        from inventory.models import InventoryLog
+        from invoice.models import InvoiceItem, ReturnInvoiceItem
+        from invoice.views_return import submit_return_invoice
+        inv = self._make_cancellable_invoice()
+        returned = self._make_return(inv, RefundStatusChoices.PENDING, "4")
+        other = create_test_variant(quantity=Decimal("10"), user=self.user)
+        original = InvoiceItem.objects.create(invoice=inv, product_variant=other,
+            quantity=Decimal("2"), unit_price=Decimal("100"), purchase_price=Decimal("50"))
+        ReturnInvoiceItem.objects.create(return_invoice=returned, original_invoice_item=original,
+            product_variant=other, quantity_original=Decimal("2"), quantity_returned=Decimal("2"),
+            unit_price=Decimal("100"))
+        real_restore = InventoryService.return_sale
+        calls = []
+        def fail_second(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 2:
+                raise ValueError("Simulated second item failure")
+            return real_restore(*args, **kwargs)
+        count_before = InventoryLog.objects.count()
+        with patch.object(InventoryService, "return_sale", side_effect=fail_second):
+            response = submit_return_invoice(self._return_request(), returned.pk)
+        self.assertFalse(json.loads(response.content)["success"])
+        returned.refresh_from_db()
+        self.variant.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(returned.status, RefundStatusChoices.PENDING)
+        self.assertEqual(self.variant.quantity, Decimal("50"))
+        self.assertEqual(other.quantity, Decimal("10"))
+        self.assertEqual(InventoryLog.objects.count(), count_before)
+
+
 class ReturnInvoiceFetchViewTests(TestCase):
     """Tests for fetch_return_invoices AJAX view with date search and filters."""
 
