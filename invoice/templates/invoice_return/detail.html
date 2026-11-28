@@ -268,7 +268,7 @@
                         </div>
                         <div class="total-row">
                             <span class="total-label">Return Amount:</span>
-                            <span class="total-value text-success">{{ return_invoice.refund_amount|currency }}</span>
+                            <span class="total-value text-success">{{ return_invoice.gross_return_amount|currency }}</span>
                         </div>
                         {% if return_invoice.restocking_fee > 0 %}
                             <div class="total-row">
@@ -278,7 +278,7 @@
                         {% endif %}
                         <div class="total-row total-final">
                             <span class="total-label">Net Refund:</span>
-                            <span class="total-value">{{ return_invoice.refund_amount|add:return_invoice.restocking_fee|currency }}</span>
+                            <span class="total-value">{{ return_invoice.refund_amount|currency }}</span>
                         </div>
                     </div>
                 </div>

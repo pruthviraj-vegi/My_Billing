@@ -412,6 +412,9 @@ class ReturnInvoiceForm(forms.ModelForm):
 
         # Make some fields not required
         self.fields["restocking_fee"].required = False
+        self.fields["refund_amount"].label = "Net refund"
+        self.fields["refund_amount"].help_text = "Calculated from selected return items minus the restocking fee."
+        self.fields["refund_amount"].widget.attrs["readonly"] = True
         self.fields["notes"].required = False
         self.fields["internal_notes"].required = False
 

@@ -15,6 +15,7 @@
                 <i class="fas fa-arrow-left"></i>
                 Back to Dashboard
             </a>
+            {% if perms.inventory.view_productvariant and perms.inventory.export_reports %}
             <a href="{% url 'report:damaged_stock_pdf' %}"
                id="downloadPdfBtn"
                target="_blank"
@@ -23,6 +24,7 @@
                 <i class="fas fa-file-pdf"></i>
                 Download PDF
             </a>
+            {% endif %}
             <a href="{% url 'inventory_variant:home' %}" class="btn btn-secondary">
                 <i class="fas fa-boxes"></i>
                 All Variants

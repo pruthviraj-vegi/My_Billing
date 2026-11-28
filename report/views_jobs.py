@@ -2,10 +2,11 @@
 
 import logging
 
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponseForbidden
 from django.shortcuts import render, get_object_or_404
 from django.views.decorators.http import require_POST
 
+from base.decorators import required_permission
 from base.getDates import getDates
 from base.utility import render_paginated_response
 
@@ -13,7 +14,21 @@ from .models import PdfJob, StatusChoices
 
 logger = logging.getLogger(__name__)
 
+PDF_JOB_PERMISSIONS = {
+    "variants_report": ("inventory.view_productvariant", "inventory.export_reports"),
+    "invoice_report": ("invoice.view_invoice",),
+}
 
+
+def _allowed_job_types(user):
+    """Report kinds the user may currently export; unknown kinds are denied."""
+    return [kind for kind, permissions in PDF_JOB_PERMISSIONS.items()
+            if user.has_perms(permissions)]
+
+
+
+@required_permission("inventory.view_productvariant")
+@required_permission("inventory.export_reports")
 @require_POST
 def request_variants_pdf(request):
     """Create a PdfJob and fire Celery task for async variants PDF.
@@ -83,6 +98,7 @@ def request_variants_pdf(request):
     )
 
 
+@required_permission("invoice.view_invoice")
 @require_POST
 def request_invoice_report_pdf(request):
     """Create a PdfJob and fire Celery task for async invoice report PDF.
@@ -140,6 +156,9 @@ def check_pdf_job_status(request, job_id):
     """Poll this endpoint to check PDF generation progress."""
     job = get_object_or_404(PdfJob, id=job_id, created_by=request.user)
 
+    if job.job_type not in _allowed_job_types(request.user):
+        return HttpResponseForbidden("You no longer have permission to view this report.")
+
     response_data = {
         "job_id": str(job.id),
         "status": job.status,
@@ -161,7 +180,9 @@ def downloads_page(request):
 def downloads_fetch(request):
     """Fetch PDF jobs for the table over AJAX."""
     PdfJob.cleanup_stale_jobs()
-    jobs = PdfJob.objects.filter(created_by=request.user).order_by("-created_at")
+    jobs = PdfJob.objects.filter(
+        created_by=request.user, job_type__in=_allowed_job_types(request.user)
+    ).order_by("-created_at")
 
     return render_paginated_response(request, jobs, "report/downloads_fetch.html", 20)
 

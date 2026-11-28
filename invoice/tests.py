@@ -463,3 +463,104 @@ class InvoiceDashboardFetchTests(TestCase):
         self.assertEqual(stats_t["net_amount"], 700.0)
 
 
+
+
+class RestockingFeeTests(TestCase):
+    """The same net refund must reach draft UI, approval, and customer balances."""
+
+    def setUp(self):
+        from invoice.models import InvoiceItem, ReturnInvoiceItem
+        self.user = create_test_user(is_superuser=True)
+        self.customer = create_test_customer(created_by=self.user)
+        self.invoice = create_test_invoice(customer=self.customer, sold_by=self.user,
+            created_by=self.user, amount=Decimal("1000"), payment_type="CREDIT")
+        self.variant = create_test_variant(quantity=Decimal("10"), user=self.user)
+        self.original = InvoiceItem.objects.create(invoice=self.invoice, product_variant=self.variant,
+            quantity=Decimal("10"), unit_price=Decimal("100"), purchase_price=Decimal("50"))
+        self.returned = ReturnInvoice.objects.create(invoice=self.invoice, customer=self.customer,
+            total_amount=Decimal("1000"), restocking_fee=Decimal("10"), created_by=self.user)
+        self.item = ReturnInvoiceItem.objects.create(return_invoice=self.returned,
+            product_variant=self.variant, original_invoice_item=self.original,
+            quantity_original=Decimal("10"), quantity_returned=Decimal("1"), unit_price=Decimal("100"))
+
+    def request(self, data=None):
+        from django.test import RequestFactory
+        request = RequestFactory().post("/return/", data or {})
+        request.user = self.user
+        return request
+
+    def test_net_calculation_handles_zero_fee_and_equal_fee(self):
+        for fee, expected in (("0", "100"), ("10", "90"), ("100", "0")):
+            with self.subTest(fee=fee):
+                self.returned.restocking_fee = Decimal(fee)
+                self.assertEqual(self.returned.calculate_net_refund(Decimal("100")), Decimal(expected))
+        self.returned.restocking_fee = Decimal("0.10")
+        self.assertEqual(self.returned.calculate_net_refund(Decimal("0.30")), Decimal("0.20"))
+
+    def test_submission_stores_net_and_credit_balance_deducts_net_once(self):
+        import json
+        from invoice.views_return import submit_return_invoice
+        from customer.models import CustomerCreditSummary
+        response = submit_return_invoice(self.request(), self.returned.pk)
+        self.assertTrue(json.loads(response.content)["success"])
+        self.returned.refresh_from_db()
+        self.assertEqual(self.returned.refund_amount, Decimal("90"))
+        self.assertEqual(self.returned.gross_return_amount, Decimal("100"))
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.net_amount_due, Decimal("910"))
+        summary = CustomerCreditSummary.recalculate_for_customer(self.customer)
+        self.assertEqual(summary.balance_amount, Decimal("910"))
+
+    def test_draft_item_update_recalculates_net_without_stock_change(self):
+        import json
+        from invoice.views_return import update_return_item
+        response = update_return_item(self.request({"quantity_returned": "2"}), self.item.pk)
+        self.assertEqual(Decimal(json.loads(response.content)["refund_amount"]), Decimal("190"))
+        self.returned.refresh_from_db()
+        self.variant.refresh_from_db()
+        self.assertEqual(self.returned.refund_amount, Decimal("190"))
+        self.assertEqual(self.variant.quantity, Decimal("10"))
+
+    def test_fee_above_gross_rejected_before_restoring_stock(self):
+        import json
+        from invoice.views_return import submit_return_invoice, update_return_item
+        from inventory.models import InventoryLog
+        self.returned.restocking_fee = Decimal("150")
+        self.returned.save()
+        draft = update_return_item(self.request({"quantity_returned": "1"}), self.item.pk)
+        self.assertEqual(Decimal(json.loads(draft.content)["refund_amount"]), Decimal("0"))
+        count_before = InventoryLog.objects.count()
+        response = submit_return_invoice(self.request(), self.returned.pk)
+        data = json.loads(response.content)
+        self.assertFalse(data["success"])
+        self.assertIn("Restocking fee cannot exceed", data["error"])
+        self.returned.refresh_from_db()
+        self.variant.refresh_from_db()
+        self.assertEqual(self.returned.status, RefundStatusChoices.PENDING)
+        self.assertEqual(self.variant.quantity, Decimal("10"))
+        self.assertEqual(InventoryLog.objects.count(), count_before)
+
+    def test_negative_and_nonfinite_fees_rejected(self):
+        for fee in ("-1", "NaN", "Infinity"):
+            with self.subTest(fee=fee), self.assertRaises(ValidationError):
+                self.returned.restocking_fee = Decimal(fee)
+                self.returned.calculate_net_refund(Decimal("100"))
+
+    def test_creation_form_refund_is_calculated_net(self):
+        from invoice.form import ReturnInvoiceForm
+        field = ReturnInvoiceForm().fields["refund_amount"]
+        self.assertEqual(field.label, "Net refund")
+        self.assertTrue(field.widget.attrs["readonly"])
+
+
+    def test_detail_shows_gross_fee_and_net_without_adding_fee(self):
+        from django.urls import reverse
+        from invoice.views_return import submit_return_invoice
+        submit_return_invoice(self.request(), self.returned.pk)
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("invoice:return_detail", args=[self.returned.pk]))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertRegex(html, r'Return Amount:</span>\s*<span[^>]*>100\.00</span>')
+        self.assertRegex(html, r'Restocking Fee:</span>\s*<span[^>]*>- 10\.00</span>')
+        self.assertRegex(html, r'Net Refund:</span>\s*<span[^>]*>90\.00</span>')

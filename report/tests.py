@@ -2,6 +2,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -28,6 +29,8 @@ class ReportStatementsTests(TestCase):
         self.customer = Customer.objects.create(
             name="Test Customer", phone_number="9999999999", created_by=self.user
         )
+        self.user.user_permissions.add(Permission.objects.get(
+            content_type__app_label="customer", codename="view_customercreditsummary"))
 
     def test_balance_requires_login(self):
         response = self.client.get(
@@ -329,6 +332,10 @@ class PdfJobViewsTests(TestCase):
         """Ensure request_variants_pdf captures price, discount, and attribute filters."""
         from report.views import build_variants_context
 
+        self.user.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label="inventory",
+            codename__in=["view_productvariant", "export_reports"],
+        ))
         self.client.login(phone_number="9999999992", password="testpass123")
         payload = {
             "search": "cotton",
@@ -364,3 +371,142 @@ class PdfJobViewsTests(TestCase):
         self.assertIn("total_count", context)
 
 
+
+
+class ReportPermissionTests(TestCase):
+    """Role checks must guard direct URLs, job dispatch, and owned download URLs."""
+
+    endpoints = {
+        "invoice_pdf": ("invoice.view_invoice",),
+        "direct_print_invoice": ("invoice.view_invoice",),
+        "estimate_pdf": ("cart.view_cart",),
+        "direct_print_estimate": ("cart.view_cart",),
+        "barcode": ("inventory.view_productvariant",),
+        "customers_pdf": ("customer.view_customer", "customer.export_customers"),
+        "credit_customers_pdf": ("customer.view_customercreditsummary", "customer.export_customers"),
+        "credit_ind_pdf": ("customer.view_customercreditsummary", "customer.export_customers"),
+        "suppliers_pdf": ("supplier.view_supplier", "supplier.download_report"),
+        "purchase_orders_pdf": ("supplier.view_supplierinvoice", "supplier.download_report"),
+        "supplier_ind_pdf": ("supplier.view_supplier", "supplier.view_supplierinvoice",
+                             "supplier.view_supplierpayment", "supplier.download_report"),
+        "variants_pdf": ("inventory.view_productvariant", "inventory.export_reports"),
+        "damaged_stock_pdf": ("inventory.view_productvariant", "inventory.export_reports"),
+        "invoice_report_pdf": ("invoice.view_invoice",),
+        "request_variants_pdf": ("inventory.view_productvariant", "inventory.export_reports"),
+        "request_invoice_report_pdf": ("invoice.view_invoice",),
+        "send_invoice": ("invoice.view_invoice",),
+        "send_pdf_statement": ("customer.view_customercreditsummary", "customer.export_customers"),
+        "send_text": ("customer.view_payment",),
+        "send_balance": ("customer.view_customercreditsummary",),
+    }
+    object_routes = {"invoice_pdf", "direct_print_invoice", "estimate_pdf", "direct_print_estimate",
+                     "barcode", "credit_ind_pdf", "supplier_ind_pdf", "send_invoice",
+                     "send_pdf_statement", "send_text", "send_balance"}
+
+    def setUp(self):
+        from Billing.tests.helpers import create_test_user
+        self.user = create_test_user()
+        self.other_user = create_test_user()
+        self.client.force_login(self.user)
+
+    def grant(self, permissions):
+        selected = []
+        for permission in permissions:
+            app, code = permission.split(".")
+            selected.append(Permission.objects.get(content_type__app_label=app, codename=code))
+        self.user.user_permissions.set(selected)
+
+    def url(self, name):
+        return reverse("report:" + name, kwargs={"pk": 999999} if name in self.object_routes else {})
+
+    @patch("report.tasks.generate_variants_pdf_task.delay")
+    @patch("report.tasks.generate_invoice_report_pdf_task.delay")
+    @patch("report.statements.send_customer_message_task.delay")
+    def test_direct_urls_deny_unprivileged_users_before_work(self, message, invoices, variants):
+        from report.models import PdfJob
+        for name in self.endpoints:
+            with self.subTest(endpoint=name):
+                method = self.client.post if name.startswith("request_") else self.client.get
+                self.assertEqual(method(self.url(name)).status_code, 403)
+        self.assertFalse(PdfJob.objects.exists())
+        self.assertFalse(MessageLog.objects.exists())
+        message.assert_not_called()
+        invoices.assert_not_called()
+        variants.assert_not_called()
+
+    def test_each_required_permission_is_enforced(self):
+        for name, required in self.endpoints.items():
+            for missing in required:
+                with self.subTest(endpoint=name, missing=missing):
+                    self.grant([permission for permission in required if permission != missing])
+                    method = self.client.post if name.startswith("request_") else self.client.get
+                    self.assertEqual(method(self.url(name)).status_code, 403)
+
+    @patch("report.views.generate_pdf")
+    @patch("report.views.build_invoice_report_context", return_value={})
+    def test_invoice_view_permission_allows_report_generation(self, context, pdf):
+        from django.http import HttpResponse
+        pdf.return_value = HttpResponse(b"test PDF", content_type="application/pdf")
+        self.grant(["invoice.view_invoice"])
+        response = self.client.get(self.url("invoice_report_pdf"))
+        self.assertEqual(response.status_code, 200)
+        pdf.assert_called_once()
+
+    @patch("report.tasks.generate_invoice_report_pdf_task.delay")
+    def test_authorized_invoice_job_is_queued(self, task):
+        self.grant(["invoice.view_invoice"])
+        response = self.client.post(self.url("request_invoice_report_pdf"))
+        self.assertEqual(response.status_code, 200)
+        task.assert_called_once_with(response.json()["job_id"])
+
+    def test_job_status_requires_ownership_and_current_export_permissions(self):
+        from report.models import PdfJob, StatusChoices
+        job = PdfJob.objects.create(created_by=self.user, job_type="variants_report",
+            status=StatusChoices.DONE, file="pdf_jobs/test.pdf")
+        url = reverse("report:pdf_job_status", args=[job.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.grant(["inventory.view_productvariant", "inventory.export_reports"])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("download_url", response.json())
+        self.grant(["inventory.view_productvariant"])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.other_user)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_download_list_filters_revoked_and_unknown_report_types(self):
+        from django.http import HttpResponse
+        from report.models import PdfJob
+        invoice = PdfJob.objects.create(created_by=self.user, job_type="invoice_report")
+        PdfJob.objects.create(created_by=self.user, job_type="variants_report")
+        PdfJob.objects.create(created_by=self.user, job_type="unknown")
+        PdfJob.objects.create(created_by=self.other_user, job_type="invoice_report")
+        self.grant(["invoice.view_invoice"])
+        with patch("report.views_jobs.render_paginated_response", return_value=HttpResponse()) as render:
+            self.assertEqual(self.client.get(reverse("report:downloads_fetch")).status_code, 200)
+            self.assertEqual(list(render.call_args.args[1].values_list("pk", flat=True)), [invoice.pk])
+
+    def test_anonymous_requests_still_redirect_to_login(self):
+        self.client.logout()
+        for name in self.endpoints:
+            with self.subTest(endpoint=name):
+                method = self.client.post if name.startswith("request_") else self.client.get
+                self.assertEqual(method(self.url(name)).status_code, 302)
+
+
+    @patch("report.tasks.generate_variants_pdf_task.delay")
+    def test_group_role_grants_and_revokes_async_export(self, task):
+        from django.contrib.auth.models import Group
+        role = Group.objects.create(name="Inventory report exporters")
+        permissions = Permission.objects.filter(content_type__app_label="inventory",
+            codename__in=["view_productvariant", "export_reports"])
+        self.assertEqual(permissions.count(), 2)
+        role.permissions.set(permissions)
+        self.user.groups.add(role)
+        response = self.client.post(self.url("request_variants_pdf"))
+        self.assertEqual(response.status_code, 200)
+        task.assert_called_once()
+        role.permissions.remove(Permission.objects.get(content_type__app_label="inventory",
+            codename="export_reports"))
+        self.assertEqual(self.client.post(self.url("request_variants_pdf")).status_code, 403)
+        self.assertEqual(task.call_count, 1)

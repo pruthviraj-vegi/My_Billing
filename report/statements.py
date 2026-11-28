@@ -6,6 +6,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 
+from base.decorators import required_permission
 from base.getDates import getDates
 from base.utility import resolve_user
 from customer.models import Customer, Payment
@@ -30,6 +31,7 @@ def _dispatch_message_task(log):
     transaction.on_commit(_enqueue)
 
 
+@required_permission("invoice.view_invoice")
 def send_invoice(request, pk):
     """Queue an invoice PDF sending task asynchronously via Celery broker."""
     try:
@@ -78,6 +80,8 @@ def send_invoice(request, pk):
         )
 
 
+@required_permission("customer.view_customercreditsummary")
+@required_permission("customer.export_customers")
 def send_statement(request, pk):
     """Queue a statement PDF sending task asynchronously via Celery broker."""
     customer = get_object_or_404(Customer, id=pk)
@@ -129,6 +133,7 @@ def send_statement(request, pk):
         )
 
 
+@required_permission("customer.view_payment")
 def send_text(request, pk):
     """Queue a payment receipt message task asynchronously via Celery broker."""
     payment = get_object_or_404(Payment, id=pk)
@@ -177,6 +182,7 @@ def send_text(request, pk):
         )
 
 
+@required_permission("customer.view_customercreditsummary")
 def balance(request, pk):
     """Queue a customer balance message task asynchronously via Celery broker."""
     customer = get_object_or_404(Customer, id=pk)

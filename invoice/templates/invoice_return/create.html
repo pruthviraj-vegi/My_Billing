@@ -231,10 +231,6 @@
                 <span class="total-value" id="totalAmountDisplay">0.00</span>
               </div>
               <div class="total-row">
-                <span class="total-label">Refund Amount:</span>
-                <span class="total-value text-success" id="refundAmountDisplay">0.00</span>
-              </div>
-              <div class="total-row">
                 <span class="total-label">Restocking Fee:</span>
                 <span class="total-value text-warning" id="restockingFeeDisplay">0.00</span>
               </div>
@@ -280,7 +276,6 @@
       // Display elements
       const customerInfoDisplay = document.getElementById('customer-info');
       const totalAmountDisplay = document.getElementById('totalAmountDisplay');
-      const refundAmountDisplay = document.getElementById('refundAmountDisplay');
       const restockingFeeDisplay = document.getElementById('restockingFeeDisplay');
       const netRefundDisplay = document.getElementById('netRefundDisplay');
       
@@ -289,10 +284,9 @@
         const refundAmount = parseFloat(refundAmountField.value) || 0;
         const restockingFee = parseFloat(restockingFeeField.value) || 0;
         
-        const netRefund = refundAmount - restockingFee;
+        const netRefund = refundAmount;
         
         totalAmountDisplay.textContent = formatCurrency(totalAmount);
-        refundAmountDisplay.textContent = formatCurrency(refundAmount);
         restockingFeeDisplay.textContent = formatCurrency(restockingFee);
         netRefundDisplay.textContent = formatCurrency(netRefund);
       }

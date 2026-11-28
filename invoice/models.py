@@ -881,6 +881,24 @@ class ReturnInvoice(models.Model):
 
         super().save(*args, **kwargs)
 
+    @property
+    def gross_return_amount(self):
+        """Gross value of selected return items before the restocking fee."""
+        return self.return_invoice_items.filter(quantity_returned__gt=0).aggregate(
+            total=Sum("total_amount"))["total"] or Decimal("0")
+
+    def calculate_net_refund(self, gross_amount, allow_incomplete=False):
+        """Calculate net refund; only drafts may temporarily fall below the fee."""
+        gross_amount = Decimal(str(gross_amount))
+        fee = Decimal(str(self.restocking_fee))
+        if not gross_amount.is_finite() or gross_amount < 0:
+            raise ValidationError("Returned item value must be a non-negative amount.")
+        if not fee.is_finite() or fee < 0:
+            raise ValidationError("Restocking fee must be a non-negative amount.")
+        if fee > gross_amount and not allow_incomplete:
+            raise ValidationError("Restocking fee cannot exceed returned item value.")
+        return max(gross_amount - fee, Decimal("0")).quantize(Decimal("0.01"))
+
     def _get_next_return_number(self):
         """Generate next return number"""
         # Simple implementation - you might want to make this more sophisticated

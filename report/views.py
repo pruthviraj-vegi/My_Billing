@@ -21,6 +21,7 @@ from barcode import Code128
 from barcode.base import Barcode
 from barcode.writer import SVGWriter
 
+from base.decorators import required_permission
 from base.getDates import getDates
 
 from cart.models import Cart, CartItem
@@ -150,6 +151,7 @@ def generate_pdf_bytes(template_name, context, base_url=None):
     )
 
 
+@required_permission("invoice.view_invoice")
 def create_invoice(request, pk):
     """Create and render an invoice page for the given invoice ID."""
     template = None
@@ -218,6 +220,7 @@ def create_invoice(request, pk):
     return render(request, template, context)
 
 
+@required_permission("cart.view_cart")
 def estimate_invoice(request, pk):
     """Render an estimate invoice page for the given estimate ID."""
     template = "report/estimate.html"
@@ -238,6 +241,7 @@ def estimate_invoice(request, pk):
     return render(request, template, context)
 
 
+@required_permission("inventory.view_productvariant")
 def generate_barcode(request, pk):
     """Generate and render a barcode page for the given product variant."""
     template = "report/barcode.html"
@@ -262,6 +266,8 @@ def generate_barcode(request, pk):
     return render(request, template, context)
 
 
+@required_permission("customer.view_customer")
+@required_permission("customer.export_customers")
 def generate_customers_pdf(request):
     """Generate PDF for customers list with search and sort parameters."""
 
@@ -282,6 +288,8 @@ def generate_customers_pdf(request):
     return generate_pdf(template, filename, context)
 
 
+@required_permission("customer.view_customercreditsummary")
+@required_permission("customer.export_customers")
 def generate_credit_pdf(request):
     """Generate PDF for credit customers list with search and sort parameters."""
     customers = get_credit_customers_data(request)
@@ -306,6 +314,8 @@ def generate_credit_pdf(request):
     return generate_pdf(template, filename, context)
 
 
+@required_permission("customer.view_customercreditsummary")
+@required_permission("customer.export_customers")
 def generate_credit_ind_pdf(request, pk):
     """Generate PDF for credit individual customer with search and sort parameters."""
     customer = get_object_or_404(Customer, pk=pk)
@@ -332,6 +342,8 @@ def generate_credit_ind_pdf(request, pk):
     return generate_pdf(template, filename, context)
 
 
+@required_permission("supplier.view_supplier")
+@required_permission("supplier.download_report")
 def generate_suppliers_pdf(request):
     """Generate PDF for suppliers list with search and sort parameters."""
     suppliers = get_suppliers_data(request)
@@ -361,6 +373,8 @@ def generate_suppliers_pdf(request):
     return generate_pdf(template, filename, context)
 
 
+@required_permission("inventory.view_productvariant")
+@required_permission("inventory.export_reports")
 def generate_variants_pdf(request):
     """Generate PDF for variants list with search and sort parameters."""
     variants = get_variants_data(request)
@@ -399,6 +413,8 @@ def build_variants_context(params):
     }
 
 
+@required_permission("supplier.view_supplierinvoice")
+@required_permission("supplier.download_report")
 def generate_purchase_orders_pdf(request):
     """Generate PDF for purchase order list with search and sort parameters."""
 
@@ -438,6 +454,10 @@ def generate_purchase_orders_pdf(request):
     return generate_pdf(template, filename, context)
 
 
+@required_permission("supplier.view_supplier")
+@required_permission("supplier.view_supplierinvoice")
+@required_permission("supplier.view_supplierpayment")
+@required_permission("supplier.download_report")
 def generate_supplier_ind_pdf(request, pk):
     """Generate PDF for individual supplier purchase order with search and sort parameters."""
     supplier = get_object_or_404(Supplier, pk=pk)
@@ -461,6 +481,7 @@ def generate_supplier_ind_pdf(request, pk):
     return generate_pdf(template, filename, context)
 
 
+@required_permission("invoice.view_invoice")
 def generate_invoice_report_pdf(request):
     """Generate a comprehensive invoice report PDF including cancelled and returned invoices."""
     start_date, end_date = getDates(request)
@@ -480,6 +501,7 @@ from .printing import (
     format_estimate_for_direct_print,
 )
 
+@required_permission("invoice.view_invoice")
 def direct_print_invoice(request, pk):
     """Directly print invoice to configured network printer."""
     invoice = get_object_or_404(Invoice, id=pk)
@@ -535,6 +557,7 @@ def direct_print_invoice(request, pk):
         return JsonResponse({"success": False, "error": err_msg}, status=500)
 
 
+@required_permission("cart.view_cart")
 def direct_print_estimate(request, pk):
     """Directly print estimate (cart) to configured network printer."""
     cart = get_object_or_404(Cart, id=pk)
@@ -590,6 +613,8 @@ def direct_print_estimate(request, pk):
         return JsonResponse({"success": False, "error": err_msg}, status=500)
 
 
+@required_permission("inventory.view_productvariant")
+@required_permission("inventory.export_reports")
 def generate_damaged_stock_pdf(request):
     """Generate PDF for damaged stock grouped by shop name (supplier), invoice no, and date."""
     from inventory.services import DamageResolutionService

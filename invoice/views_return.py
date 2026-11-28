@@ -445,7 +445,7 @@ def update_return_item(request, item_id):
         item.save()
 
         # Update return invoice totals
-        return_invoice = item.return_invoice
+        return_invoice = parent
 
         # Calculate return amount (sum of all return item amounts) at DB level
         return_amount = ReturnInvoiceItem.objects.filter(
@@ -456,7 +456,9 @@ def update_return_item(request, item_id):
         return_invoice.total_amount = return_invoice.invoice.amount
 
         # Refund amount is what we're actually refunding based on returns
-        return_invoice.refund_amount = return_amount
+        return_invoice.refund_amount = return_invoice.calculate_net_refund(
+            return_amount, allow_incomplete=True
+        )
         return_invoice.save()
 
         return JsonResponse(
@@ -472,6 +474,7 @@ def update_return_item(request, item_id):
         logger.error("Return item not found: %s", item_id)
         return JsonResponse({"success": False, "error": "Return item not found"})
     except Exception as e:  # pylint: disable=broad-except
+        transaction.set_rollback(True)
         logger.error("Error updating return item: %s", e)
         return JsonResponse({"success": False, "error": str(e)})
 
@@ -510,6 +513,11 @@ def submit_return_invoice(request, pk):
         # Check if there are any items to return
         items_to_return = return_items.filter(quantity_returned__gt=0)
 
+        if not items_to_return.exists():
+            return JsonResponse({"success": False, "error": "No items selected for return."})
+        total_return_amount = sum(item.total_amount for item in items_to_return)
+        return_invoice.refund_amount = return_invoice.calculate_net_refund(total_return_amount)
+
         InventoryService.lock_variants(items_to_return.values_list("product_variant_id", flat=True))
         for item in items_to_return:
             InventoryService.return_sale(
@@ -520,22 +528,10 @@ def submit_return_invoice(request, pk):
                 notes=f"Return invoice {item.return_invoice.return_number} - {item.product_variant.product.name}",
             )
 
-        if not items_to_return.exists():
-            return JsonResponse(
-                {
-                    "success": False,
-                    "error": "No items selected for return. Please select at least one item.",
-                }
-            )
-
-        # Calculate final amounts
-        total_return_amount = sum(item.total_amount for item in items_to_return)
-
         # Update return invoice with final calculations
         return_invoice.total_amount = (
             return_invoice.invoice.amount
         )  # Original invoice amount
-        return_invoice.refund_amount = total_return_amount  # Amount to refund
         return_invoice.approve(request.user)  # Sets status, approved_by, approved_date and saves
 
         return JsonResponse(
@@ -550,6 +546,9 @@ def submit_return_invoice(request, pk):
             }
         )
 
+    except ValidationError as e:
+        transaction.set_rollback(True)
+        return JsonResponse({"success": False, "error": " ".join(e.messages)})
     except ReturnInvoice.DoesNotExist:
         return JsonResponse({"success": False, "error": "Return invoice not found"})
     except Exception as e:  # pylint: disable=broad-except
