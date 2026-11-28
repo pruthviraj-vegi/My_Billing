@@ -7,6 +7,7 @@ Extracts business logic from signals into reusable services.
 import logging
 from decimal import Decimal
 
+import requests
 from django.db import transaction
 from django.db.models.signals import post_delete
 from django.dispatch import Signal
@@ -143,3 +144,96 @@ class SupplierPaymentService:
             SupplierPayment.objects.bulk_update(
                 payments, ["unallocated_amount"], batch_size=100
             )
+
+
+class PostalPincodeService:
+    """
+    Service for looking up Indian postal PIN codes and Post Office branches
+    via https://api.postalpincode.in.
+    """
+
+    BASE_URL = "https://api.postalpincode.in"
+    REQUEST_TIMEOUT = (3, 5)
+    REQUEST_HEADERS = {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "application/json",
+    }
+    _session = requests.Session()
+
+    @classmethod
+    def _parse_response(cls, response_data, fallback_pincode: str = "") -> dict:
+        """Normalize the external postalpincode.in response payload."""
+        payload = response_data[0] if isinstance(response_data, list) and response_data else response_data
+        if not isinstance(payload, dict):
+            return {
+                "success": False,
+                "message": "Unexpected response from postal lookup service.",
+                "post_offices": [],
+            }
+
+        status = str(payload.get("Status", "")).strip().lower()
+        message = str(payload.get("Message", "")).strip()
+        raw_offices = payload.get("PostOffice") or []
+
+        if status != "success" or not isinstance(raw_offices, list) or not raw_offices:
+            return {
+                "success": False,
+                "message": message or "No post office details found.",
+                "post_offices": [],
+            }
+
+        post_offices = [
+            {
+                "name": (po.get("Name") or "").strip(),
+                "branch_type": (po.get("BranchType") or "").strip(),
+                "district": (po.get("District") or "").strip(),
+                "state": (po.get("State") or "").strip(),
+                "country": (po.get("Country") or "").strip(),
+                "pincode": str(po.get("Pincode") or fallback_pincode).strip(),
+            }
+            for po in raw_offices
+            if isinstance(po, dict)
+        ]
+
+        if not post_offices:
+            return {
+                "success": False,
+                "message": "No valid post office records returned.",
+                "post_offices": [],
+            }
+
+        return {
+            "success": True,
+            "message": message or f"Found {len(post_offices)} post office(s).",
+            "post_offices": post_offices,
+        }
+
+    @classmethod
+    def _fetch(cls, endpoint: str, fallback_pincode: str = "") -> dict:
+        """Execute GET request against the postalpincode.in API."""
+        url = f"{cls.BASE_URL}/{endpoint}"
+        try:
+            response = cls._session.get(
+                url, headers=cls.REQUEST_HEADERS, timeout=cls.REQUEST_TIMEOUT
+            )
+            response.raise_for_status()
+            return cls._parse_response(response.json(), fallback_pincode=fallback_pincode)
+        except (requests.RequestException, ValueError) as exc:
+            logger.warning("Postal lookup failed for %s: %s", url, exc)
+            return {
+                "success": False,
+                "message": "Unable to fetch postal details right now. Please enter them manually.",
+                "post_offices": [],
+            }
+
+    @classmethod
+    def lookup_by_pincode(cls, pincode: str) -> dict:
+        """Look up post office, district, state, and country by 6-digit PIN code."""
+        cleaned = (pincode or "").strip()
+        if not cleaned.isdigit() or len(cleaned) != 6:
+            return {
+                "success": False,
+                "message": "PIN code must be exactly 6 digits.",
+                "post_offices": [],
+            }
+        return cls._fetch(f"pincode/{cleaned}", fallback_pincode=cleaned)

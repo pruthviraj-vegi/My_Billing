@@ -25,7 +25,7 @@ def notification_list(request):
         "created_at",
         "action_label",
         "action_url",
-    )[:30]
+    )[:5]
 
     notifications = []
     for n in qs:

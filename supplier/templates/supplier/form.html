@@ -3,6 +3,78 @@
 {% block title %}
   {{ title }}
 {% endblock title %}
+{% block extra_css %}
+  <style>
+    .postal-input-row {
+      display: flex;
+      align-items: stretch;
+      gap: 0.5rem;
+    }
+    .postal-input-row .form-input {
+      flex: 1 1 auto;
+    }
+    .postal-lookup-btn {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .postal-status {
+      display: block;
+      margin-top: 0.35rem;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+    .postal-status.is-success {
+      color: var(--success);
+    }
+    .postal-status.is-error {
+      color: var(--danger);
+    }
+    #postalPlacesModal .modal-dialog {
+      margin: 1.75rem auto;
+      max-width: 520px;
+      width: calc(100% - 2rem);
+    }
+    #postalPlacesModal .modal-content {
+      height: auto;
+    }
+    .postal-modal-content {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+    .postal-modal-header {
+      border-bottom: 1px solid var(--border-color);
+    }
+    [data-theme="dark"] #postalPlacesModal .btn-close {
+      filter: invert(1) grayscale(100%) brightness(200%);
+    }
+    .postal-places-list {
+      max-height: 280px;
+      overflow-y: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .postal-place-item {
+      padding: 0.4rem 0.75rem;
+      border-radius: 0.375rem;
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .postal-place-item:hover,
+    .postal-place-item:focus-visible {
+      background: var(--primary-bg, var(--bg-surface-hover));
+      color: var(--primary);
+      border-color: var(--primary);
+      outline: none;
+    }
+  </style>
+{% endblock extra_css %}
 {% block content %}
   <!-- Page Header -->
   <div class="page-header">
@@ -226,7 +298,17 @@
             <!-- Pincode Field -->
               <div class="form-group {% if form.pincode.errors %}has-error{% endif %}">
                 <label for="{{ form.pincode.id_for_label }}" class="form-label">{{ form.pincode.label }}</label>
-                {{ form.pincode }}
+                <div class="postal-input-row">
+                  {{ form.pincode }}
+                  <button type="button"
+                          id="pincodeLookupBtn"
+                          class="btn btn-secondary postal-lookup-btn"
+                          title="Fetch State, District & Country from PIN code">
+                    <i class="fas fa-search-location"></i>
+                    Fetch
+                  </button>
+                </div>
+                <small id="postalLookupStatus" class="postal-status" aria-live="polite"></small>
                 <small class="form-help {% if form.pincode.errors %}has-error{% endif %}">
                   {% if form.pincode.errors %}
                     {% for error in form.pincode.errors %}
@@ -236,7 +318,7 @@
                       </span>
                     {% endfor %}
                   {% endif %}
-                  <span class="form-help-text">Enter the pincode</span>
+                  <span class="form-help-text">Enter 6-digit PIN code to auto-fill City/District, State & Country</span>
                 </small>
               </div>
             </div>
@@ -279,4 +361,184 @@
       </form>
     </div>
   </div>
+
+  <!-- Multiple Places Selection Modal -->
+  <div class="modal fade"
+       id="postalPlacesModal"
+       tabindex="-1"
+       aria-labelledby="postalPlacesModalLabel"
+       aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content postal-modal-content">
+        <div class="modal-header postal-modal-header py-2 px-3">
+          <h6 class="modal-title mb-0" id="postalPlacesModalLabel">Select Place</h6>
+          <button type="button"
+                  class="btn-close"
+                  data-bs-dismiss="modal"
+                  aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div id="postalPlacesList" class="postal-places-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 {% endblock content %}
+{% block extra_js %}
+  <script>
+    (function () {
+      const lookupUrl = "{% url 'supplier:postal_lookup' %}";
+      const pincodeInput = document.getElementById("{{ form.pincode.id_for_label }}");
+      const cityInput = document.getElementById("{{ form.city.id_for_label }}");
+      const stateInput = document.getElementById("{{ form.state.id_for_label }}");
+      const countryInput = document.getElementById("{{ form.country.id_for_label }}");
+      const secondLineInput = document.getElementById("{{ form.second_line.id_for_label }}");
+
+      const pincodeBtn = document.getElementById("pincodeLookupBtn");
+      const statusEl = document.getElementById("postalLookupStatus");
+      const modalEl = document.getElementById("postalPlacesModal");
+      const placesListEl = document.getElementById("postalPlacesList");
+
+      if (!pincodeInput) return;
+
+      let lastLookedUpPin = "";
+      let activeController = null;
+
+      function setStatus(message, type) {
+        statusEl.textContent = message || "";
+        statusEl.className = "postal-status" + (type ? " is-" + type : "");
+      }
+
+      function setLoading(isLoading, defaultHtml) {
+        pincodeBtn.disabled = isLoading;
+        pincodeBtn.innerHTML = isLoading
+          ? '<i class="fas fa-spinner fa-spin"></i> Fetching...'
+          : defaultHtml;
+      }
+
+      function applyOfficeDetails(office, setSecondLine) {
+        if (!office) return;
+        if (office.district && cityInput) cityInput.value = office.district;
+        if (office.state && stateInput) stateInput.value = office.state;
+        if (office.country && countryInput) countryInput.value = office.country;
+        if (office.pincode && pincodeInput) pincodeInput.value = office.pincode;
+        if (setSecondLine && office.name && secondLineInput) {
+          secondLineInput.value = office.name;
+        }
+      }
+
+      function showPlacesModal(offices) {
+        placesListEl.innerHTML = "";
+
+        offices.forEach((office) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "postal-place-item";
+          btn.textContent = office.name || "Unknown Place";
+
+          btn.addEventListener("click", function () {
+            applyOfficeDetails(office, true);
+            setStatus(`Selected: ${office.name} (${office.district}, ${office.state})`, "success");
+            if (typeof showNotification === "function") {
+              showNotification(`Selected ${office.name}`, "success");
+            }
+            if (window.bootstrap && window.bootstrap.Modal) {
+              const instance = window.bootstrap.Modal.getInstance(modalEl);
+              if (instance) instance.hide();
+            }
+          });
+
+          placesListEl.appendChild(btn);
+        });
+
+        if (window.bootstrap && window.bootstrap.Modal) {
+          const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+          modal.show();
+        }
+      }
+
+      async function performLookup(pincode, defaultBtnHtml) {
+        if (activeController) {
+          activeController.abort();
+        }
+        const controller = new AbortController();
+        activeController = controller;
+
+        const query = new URLSearchParams({ pincode }).toString();
+        setLoading(true, defaultBtnHtml);
+        setStatus("Looking up postal details...", "");
+
+        try {
+          const response = await fetch(`${lookupUrl}?${query}`, {
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+            signal: controller.signal
+          });
+          const data = await response.json();
+
+          if (!response.ok || !data.success || !data.post_offices || !data.post_offices.length) {
+            const errMsg = data.message || "No postal details found.";
+            setStatus(errMsg, "error");
+            if (typeof showNotification === "function") {
+              showNotification(errMsg, "warning");
+            }
+            return;
+          }
+
+          const offices = data.post_offices;
+          const hasSecondLine = Boolean(secondLineInput && secondLineInput.value.trim());
+          applyOfficeDetails(offices[0], offices.length === 1 && !hasSecondLine);
+
+          if (offices.length > 1) {
+            setStatus(`Found ${offices.length} places — please select one from the popup.`, "success");
+            showPlacesModal(offices);
+          } else {
+            setStatus(`Fetched: ${offices[0].name} (${offices[0].district}, ${offices[0].state})`, "success");
+            if (typeof showNotification === "function") {
+              showNotification("Address details fetched from PIN code!", "success");
+            }
+          }
+        } catch (err) {
+          if (err.name === "AbortError") return;
+          const failMsg = "Unable to fetch postal details. Please enter manually.";
+          setStatus(failMsg, "error");
+          if (typeof showNotification === "function") {
+            showNotification(failMsg, "error");
+          }
+        } finally {
+          if (activeController === controller) {
+            activeController = null;
+            setLoading(false, defaultBtnHtml);
+          }
+        }
+      }
+
+      const defaultPinBtnHtml = pincodeBtn.innerHTML;
+
+      pincodeInput.addEventListener("input", function () {
+        const digits = pincodeInput.value.replace(/\D/g, "").slice(0, 6);
+        if (pincodeInput.value !== digits) {
+          pincodeInput.value = digits;
+        }
+        if (digits.length === 6 && digits !== lastLookedUpPin) {
+          lastLookedUpPin = digits;
+          performLookup(digits, defaultPinBtnHtml);
+        } else if (digits.length < 6) {
+          lastLookedUpPin = "";
+          setStatus("", "");
+        }
+      });
+
+      pincodeBtn.addEventListener("click", function () {
+        const digits = pincodeInput.value.replace(/\D/g, "").slice(0, 6);
+        pincodeInput.value = digits;
+        if (digits.length !== 6) {
+          setStatus("Please enter a valid 6-digit PIN code.", "error");
+          pincodeInput.focus();
+          return;
+        }
+        lastLookedUpPin = digits;
+        performLookup(digits, defaultPinBtnHtml);
+      });
+    })();
+  </script>
+{% endblock extra_js %}

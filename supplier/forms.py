@@ -52,7 +52,12 @@ class SupplierForm(forms.ModelForm):
             "second_line": forms.TextInput(attrs={"placeholder": "Enter Second Line"}),
             "city": forms.TextInput(attrs={"placeholder": "Enter City"}),
             "state": forms.TextInput(attrs={"placeholder": "Enter State"}),
-            "pincode": forms.TextInput(attrs={"placeholder": "Enter Pincode"}),
+            "pincode": forms.TextInput(
+                attrs={
+                    "placeholder": "Enter Pincode",
+                    "inputmode": "numeric",
+                }
+            ),
             "country": forms.TextInput(attrs={"placeholder": "Enter Country"}),
         }
 

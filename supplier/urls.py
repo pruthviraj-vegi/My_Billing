@@ -21,6 +21,7 @@ urlpatterns = [
     path("dashboard/", views.dashboard, name="dashboard"),
     path("dashboard/fetch/", views.dashboard_fetch, name="dashboard_fetch"),
     path("create/", views.CreateSupplier.as_view(), name="create"),
+    path("postal-lookup/", views.postal_lookup, name="postal_lookup"),
     path("<int:pk>/", views.supplier_detail, name="detail"),
     path("<int:pk>/edit/", views.EditSupplier.as_view(), name="edit"),
     path("<int:pk>/delete/", views.DeleteSupplier.as_view(), name="delete"),

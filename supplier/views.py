@@ -10,6 +10,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.db.models import (
     Count,
     DecimalField,
@@ -25,6 +26,7 @@ from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.views.decorators.http import require_GET
 from django.views.generic.edit import CreateView, DeleteView, UpdateView
 
 from base.decorators import required_permission, RequiredPermissionMixin
@@ -36,7 +38,7 @@ from base.utility import (
     table_sorting,
 )
 
-from supplier.services import SupplierPaymentService
+from supplier.services import PostalPincodeService, SupplierPaymentService
 
 from .forms import SupplierForm, SupplierInvoiceForm, SupplierPaymentForm
 from .models import MediaFile, Supplier, SupplierInvoice, SupplierPayment
@@ -1178,3 +1180,30 @@ def delete_payment_media(request, supplier_pk, payment_pk, media_pk):
         media.media_file.delete(save=False)
     media.delete()
     return JsonResponse({"success": True})
+
+
+@login_required
+@require_GET
+def postal_lookup(request):
+    """AJAX: Fetch state, district, country, and post offices by 6-digit PIN code."""
+    if not (
+        request.user.has_perm("supplier.add_supplier")
+        or request.user.has_perm("supplier.change_supplier")
+    ):
+        return JsonResponse(
+            {"success": False, "message": "Permission denied.", "post_offices": []},
+            status=403,
+        )
+
+    pincode = request.GET.get("pincode", "").strip()
+    if pincode:
+        return JsonResponse(PostalPincodeService.lookup_by_pincode(pincode))
+
+    return JsonResponse(
+        {
+            "success": False,
+            "message": "Provide a 6-digit PIN code.",
+            "post_offices": [],
+        },
+        status=400,
+    )
