@@ -140,6 +140,54 @@ class InvoiceCancellationServiceTests(TestCase):
         success, msg = InvoiceCancellationService.cancel(inv, self.user, "Second cancel")
         self.assertFalse(success)
 
+    def _make_return(self, invoice, status, quantity):
+        from invoice.models import ReturnInvoiceItem
+        item = invoice.invoice_items.get()
+        returned = ReturnInvoice.objects.create(
+            invoice=invoice, customer=self.customer, status=status,
+            total_amount=invoice.amount, refund_amount=Decimal("0"),
+            created_by=self.user,
+        )
+        ReturnInvoiceItem.objects.create(
+            return_invoice=returned, original_invoice_item=item,
+            product_variant=self.variant, quantity_original=item.quantity,
+            quantity_returned=Decimal(quantity), unit_price=item.unit_price,
+        )
+        return returned
+
+    def test_pending_return_blocks_cancellation_without_side_effects(self):
+        from invoice.models import InvoiceCancellation
+        inv = self._make_cancellable_invoice()
+        self._make_return(inv, RefundStatusChoices.PENDING, "4")
+        success, message = InvoiceCancellationService.cancel(inv, self.user, "Cancel")
+        self.assertFalse(success)
+        self.assertIn("pending return", message)
+        inv.refresh_from_db()
+        self.variant.refresh_from_db()
+        self.assertFalse(inv.is_cancelled)
+        self.assertEqual(self.variant.quantity, Decimal("50"))
+        self.assertFalse(InvoiceCancellation.objects.filter(invoice=inv).exists())
+
+    def test_rejected_and_cancelled_drafts_do_not_reduce_stock_restoration(self):
+        inv = self._make_cancellable_invoice()
+        self._make_return(inv, RefundStatusChoices.REJECTED, "2")
+        self._make_return(inv, RefundStatusChoices.CANCELLED, "2")
+        success, message = InvoiceCancellationService.cancel(inv, self.user, "Cancel")
+        self.assertTrue(success, message)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.quantity, Decimal("60"))
+
+    def test_submitted_return_quantities_are_not_restored_twice(self):
+        inv = self._make_cancellable_invoice()
+        self._make_return(inv, RefundStatusChoices.APPROVED, "2")
+        self._make_return(inv, RefundStatusChoices.PROCESSING, "1")
+        self._make_return(inv, RefundStatusChoices.COMPLETED, "1")
+        success, message = InvoiceCancellationService.cancel(inv, self.user, "Cancel")
+        self.assertTrue(success, message)
+        self.variant.refresh_from_db()
+        # These four units represent stock already restored by return submission.
+        self.assertEqual(self.variant.quantity, Decimal("56"))
+
 
 class ReturnInvoiceFetchViewTests(TestCase):
     """Tests for fetch_return_invoices AJAX view with date search and filters."""

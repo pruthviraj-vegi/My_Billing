@@ -32,7 +32,7 @@ def cancel_invoice(request, pk):
     can_cancel, error_msg = invoice.can_be_cancelled()
     if not can_cancel:
         messages.error(request, error_msg)
-        return redirect("invoice:invoice_detail", pk=pk)
+        return redirect("invoice:detail", pk=pk)
 
     if request.method == "POST":
         form = InvoiceCancellationForm(request.POST, invoice=invoice)

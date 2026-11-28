@@ -278,6 +278,11 @@ class Invoice(InvoiceFinancialMixin, InvoiceValidationMixin, models.Model):
         if self.is_cancelled:
             return False, "Invoice is already cancelled"
 
+        if ReturnInvoice.objects.filter(
+            invoice=self, status=RefundStatusChoices.PENDING
+        ).exists():
+            return False, "Resolve the pending return before cancelling this invoice."
+
         # Add any other business rules here
         # For example: prevent cancellation after certain time period
         # from datetime import timedelta

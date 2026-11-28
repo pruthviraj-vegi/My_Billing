@@ -95,7 +95,13 @@ class InvoiceCancellationService:
             Prefetch(
                 "return_items",
                 queryset=ReturnInvoiceItem.objects.filter(
-                    return_invoice__invoice=invoice, quantity_returned__gt=0
+                    return_invoice__invoice=invoice,
+                    return_invoice__status__in=[
+                        RefundStatusChoices.APPROVED,
+                        RefundStatusChoices.PROCESSING,
+                        RefundStatusChoices.COMPLETED,
+                    ],
+                    quantity_returned__gt=0,
                 ),
             )
         )
