@@ -1,6 +1,8 @@
 # My_Billing (Billing Software)
 
-A comprehensive Django 5.1-based billing, inventory, and point-of-sale (POS) system tailored for retail and wholesale operations. It handles everything from stock tracking to compliant GST/Non-GST invoicing, customer/supplier management, barcode-driven cart checkouts, and cloud-integrated PDF generation.
+A Django 5.2 billing, inventory, and point-of-sale (POS) system tailored for retail and wholesale operations. It handles stock tracking, GST/non-GST invoicing, customer/supplier management, barcode-driven cart checkouts, and PDF generation.
+
+For implementation details and the guide index, see [`docs/README.md`](docs/README.md) and [`docs/architecture.md`](docs/architecture.md). The code and migrations remain authoritative when details differ.
 
 ---
 
@@ -39,7 +41,7 @@ A comprehensive Django 5.1-based billing, inventory, and point-of-sale (POS) sys
 - **Barcode Scanning**: Direct barcode input for quick item lookup
 - **Dynamic Discounting**: Per-item and cart-level discounts
 - **Tax Calculations**: Automatic CGST/SGST or IGST calculation
-- **Advance Payments**: Track advance payments against future invoices
+- **Cart Advance Field**: Cart advance payment is informational and is not applied to checkout totals; invoice `advance_amount` is a separate field.
 
 ### Invoicing & Auditing
 
@@ -47,8 +49,8 @@ A comprehensive Django 5.1-based billing, inventory, and point-of-sale (POS) sys
 - **Multi-Tax Support**: CGST/SGST and IGST tax structures
 - **Flexible Payment Types**: Cash and Credit payment handling
 - **Payment Status Tracking**: Unpaid, Partially Paid, Paid, Void, Cancelled
-- **Returns & Cancellations**: Partial/full returns with stock replenishment, different refund types (Store Credit, Cash, Voucher)
-- **Invoice Cancellation**: Cancel and resequence invoices for chronological accuracy
+- **Returns & Cancellations**: Return and cancellation workflows with stock/credit effects as implemented by their services; completed return status does not itself create a separate cash/UPI payout record.
+- **Invoice Cancellation**: Cancel invoices with cancellation records, payment-allocation cleanup and inventory restoration through the cancellation service
 - **Comprehensive Audit Trail**: Invoice conversions and renumbering tracking
 
 ### Reporting & PDF Generation
@@ -56,7 +58,6 @@ A comprehensive Django 5.1-based billing, inventory, and point-of-sale (POS) sys
 - **Pixel-Perfect PDFs**: Generate invoices and statements using `WeasyPrint`
 - **Cloud Storage**: Upload PDFs to Cloudflare R2 (S3-compatible storage)
 - **Async Generation**: Celery-based async PDF job queue
-- **Excel Exports**: Data extraction using `XlsxWriter` and `tablib`
 - **Dashboard Metrics**: Real-time sales, inventory, and customer metrics
 
 ### Notifications
@@ -86,17 +87,17 @@ A comprehensive Django 5.1-based billing, inventory, and point-of-sale (POS) sys
 
 ### Backend
 
-- **Framework**: Django 5.1
+- **Framework**: Django 5.2 (pinned in `require.txt`)
 - **Database**: PostgreSQL with connection pooling
 - **Task Queue**: Celery with Redis broker
-- **Cache**: Redis (database cache backend)
-- **Security**: Strict CSRF handling, session hijacking protection
+- **Cache**: Redis (`django-redis` backend); tests switch to local-memory cache
+- **Security**: CSRF middleware, login throttling, permission helpers, session controls and audit logging
 
 ### Frontend & Assets
 
 - **Styling**: Bootstrap 5 with CSS variables (Light/Dark mode support)
 - **Interactivity**: Vanilla JavaScript, jQuery, Select2
-- **Charts**: Chart.js for dashboard visualizations
+- **Charts**: Chart.js is bundled locally for pages that use it
 
 ### Key Python Libraries
 
@@ -109,7 +110,6 @@ A comprehensive Django 5.1-based billing, inventory, and point-of-sale (POS) sys
 - `qrcode`: QR code generation for UPI payments
 - `num2words`: Number to word conversion (currency)
 - `RapidFuzz`: Fuzzy matching for search suggestions
-- `XlsxWriter` & `tablib`: Excel exports
 - `python-decouple`: Environment variable management
 - `django-redis`: Redis cache backend
 - `brotli`: Brotli compression for static files
@@ -139,11 +139,10 @@ My_Billing/
 
 ### Design Patterns
 
-- **Fat Models**: Business logic lives in Model definitions; views handle routing only
-- **Signal-Driven Side Effects**: Automatic cache invalidation, credit recalculation, audit logging
-- **Service Layer**: Dedicated service classes for inventory operations, PDF generation, cloud storage
-- **Soft Delete**: All major models support soft delete via `SoftDeleteModel`
-- **Mixins**: Reusable behavior (naming, stock, pricing) for ProductVariant
+- **Mixed domain patterns**: Models, mixins, services and signals are used selectively by app; consult `docs/architecture.md` and the relevant app guide.
+- **Service workflows**: Inventory movement and invoice checkout/cancellation use dedicated services; PDF jobs and R2 storage have their own supporting modules.
+- **Selective soft delete**: Models opt into `SoftDeleteModel`; deletion semantics vary by model.
+- **Mixins**: Inventory variants and invoice financial/validation behavior use reusable mixins.
 
 ---
 
@@ -154,7 +153,7 @@ My_Billing/
 - Python 3.10+
 - PostgreSQL
 - Redis
-- GTK3 Runtime (Required for WeasyPrint on Windows)
+- WeasyPrint's native system libraries for the host operating system
 
 ### Installation
 
@@ -173,12 +172,13 @@ pip install -r require.txt
 
 ### Environment Configuration
 
-Create a `.env` file:
+Configure a `.env` file with the required settings described in [`docs/development.md`](docs/development.md). Do not commit secrets. The following names illustrate common settings; use real local values:
 
 ```env
 DEBUG=True
 SECRET_KEY=your-secret-key-here
 ALLOWED_HOSTS=localhost,127.0.0.1
+CSRF_TRUSTED_ORIGINS=
 
 DB_NAME=your_db_name
 DB_USER=postgres
@@ -202,9 +202,7 @@ R2_STATEMENT_PUBLIC_URL=https://your-bucket.cloudflarestorage.com
 ### Database Setup
 
 ```bash
-python manage.py makemigrations
 python manage.py migrate
-python manage.py createcachetable
 ```
 
 ### Running the Application
@@ -223,27 +221,34 @@ Navigate to `http://127.0.0.1:8000`
 
 ## URL Structure
 
-| Namespace | Description |
+| URL prefix | Mounted URL configuration |
 |-----------|-------------|
-| `""` | Base app (login, dashboard, home) |
-| `user/` | User management |
-| `security/` | Security audit logs |
-| `customer/` | Customer & payment management |
-| `supplier/` | Supplier & purchase management |
-| `inventory/` | Products, variants, stock |
-| `cart/` | POS cart |
-| `invoice/` | Invoicing & returns |
-| `report/` | PDF reports & exports |
-| `setting/` | Configuration |
-| `api/` | External API endpoints |
-| `notifications/` | Notification system |
+| `/` | Base app (login, dashboard, home) |
+| `/user/` | User management |
+| `/security/` | Security audit logs |
+| `/customer/` | Customer & payment management |
+| `/supplier/` | Supplier & purchase management |
+| `/inventory/` | Inventory dashboard and master data |
+| `/inventory/products/` | Product catalog |
+| `/inventory/products/variants/` | Variants and stock operations |
+| `/inventory/bulk-upload/` | Inventory batch import |
+| `/cart/` | POS cart |
+| `/invoice/` | Invoicing & returns |
+| `/report/` | PDFs, print and report jobs |
+| `/setting/` | Configuration |
+| `/api/` | Customer API endpoints |
+| `/api-tokens/` | API token management |
+| `/notifications/` | Notification system |
+| `/suggestions/` | Shared suggestion endpoints |
 
 ---
 
-## Development Guidelines
+## Documentation and Development Guidelines
+
+Implementation and agent guides are indexed in [`docs/README.md`](docs/README.md). Read [`docs/architecture.md`](docs/architecture.md) before cross-app work and the relevant app guide before changing a domain workflow.
 
 - **URL Namespacing**: Always namespace app URLs (e.g., `invoice:detail`)
-- **Fat Models**: Keep business logic in Models; restrict views to routing
+- **Architecture**: Follow the closest app pattern; keep multi-record stock/financial workflows in their established services
 - **Decimal for Money**: Never use `float` for financial calculations
 - **Atomic Transactions**: Wrap multi-model writes in `transaction.atomic()`
 - **Query Optimization**: Use `select_related`/`prefetch_related` for N+1 prevention
