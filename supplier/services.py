@@ -5,11 +5,11 @@ Extracts business logic from signals into reusable services.
 """
 
 import logging
+from contextvars import ContextVar
 from decimal import Decimal
 
 import requests
 from django.db import transaction
-from django.db.models.signals import post_delete
 from django.dispatch import Signal
 
 from .models import Supplier, SupplierInvoice, SupplierPayment, SupplierPaymentAllocation
@@ -17,6 +17,9 @@ from .models import Supplier, SupplierInvoice, SupplierPayment, SupplierPaymentA
 logger = logging.getLogger(__name__)
 
 reallocation_complete = Signal()
+_supplier_reallocation_active = ContextVar(
+    "supplier_reallocation_active", default=False
+)
 
 
 class SupplierPaymentService:
@@ -26,6 +29,11 @@ class SupplierPaymentService:
     Originally embedded in supplier/signals.py (~223 lines), now extracted
     for testability and separation of concerns.
     """
+
+    @staticmethod
+    def is_reallocation_active() -> bool:
+        """Return whether this execution context is rebuilding allocations."""
+        return _supplier_reallocation_active.get()
 
     @staticmethod
     @transaction.atomic
@@ -48,14 +56,7 @@ class SupplierPaymentService:
             .order_by("payment_date", "id")
         )
 
-        # Temporarily disconnect allocation-delete signal to prevent recursion
-        from supplier.signals import (  # pylint: disable=import-outside-toplevel,cyclic-import
-            reallocate_on_allocation_delete,
-        )
-
-        post_delete.disconnect(
-            reallocate_on_allocation_delete, sender=SupplierPaymentAllocation
-        )
+        token = _supplier_reallocation_active.set(True)
         try:
             SupplierPaymentService._perform_reallocation(
                 supplier=supplier,
@@ -63,9 +64,7 @@ class SupplierPaymentService:
                 payments=payments,
             )
         finally:
-            post_delete.connect(
-                reallocate_on_allocation_delete, sender=SupplierPaymentAllocation
-            )
+            _supplier_reallocation_active.reset(token)
 
         reallocation_complete.send(
             sender=SupplierPaymentService, supplier=supplier
@@ -77,7 +76,7 @@ class SupplierPaymentService:
         invoices: list[SupplierInvoice],
         payments: list[SupplierPayment],
     ) -> None:
-        """Internal: execute the FIFO allocation after signal disconnection."""
+        """Internal: rebuild allocations while recursion suppression is active."""
 
         # Delete existing allocations for this supplier
         SupplierPaymentAllocation.all_objects.filter(

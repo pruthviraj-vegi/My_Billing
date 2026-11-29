@@ -339,6 +339,106 @@ class InventoryService:
             }
 
     @staticmethod
+    def bulk_sale(sale_entries, user=None):
+        """Process multiple sales in one batch with PK-ordered locks and bulk DB writes."""
+        if not sale_entries:
+            return []
+
+        variant_ids = sorted({entry["variant"].pk for entry in sale_entries})
+        now = timezone.now()
+
+        with transaction.atomic():
+            locked_variants = {
+                v.pk: v
+                for v in ProductVariant.objects.filter(pk__in=variant_ids)
+                .order_by("pk")
+                .select_for_update()
+            }
+
+            available_logs_qs = (
+                InventoryLog.objects.select_for_update()
+                .filter(
+                    variant_id__in=variant_ids,
+                    transaction_type__in=[
+                        InventoryLog.TransactionTypes.STOCK_IN,
+                        InventoryLog.TransactionTypes.INITIAL,
+                        InventoryLog.TransactionTypes.RETURN,
+                        InventoryLog.TransactionTypes.CANCEL,
+                    ],
+                    remaining_quantity__gt=0,
+                )
+                .order_by("variant_id", "timestamp", "pk")
+            )
+            logs_by_variant = {vid: [] for vid in variant_ids}
+            for stock_log in available_logs_qs:
+                logs_by_variant[stock_log.variant_id].append(stock_log)
+
+            all_new_sale_logs = []
+            all_updated_logs = {}
+            updated_variants = {}
+            results = []
+
+            for entry in sale_entries:
+                quantity_sold = entry["quantity_sold"]
+                if quantity_sold <= 0:
+                    raise ValueError("Sale quantity must be positive")
+
+                variant = locked_variants[entry["variant"].pk]
+                invoice_item = entry.get("invoice_item")
+                notes = entry.get("notes", "")
+                unit_price = (
+                    invoice_item.unit_price if invoice_item else variant.final_price
+                )
+
+                allocation_result = InventoryService._allocate_fifo(
+                    variant=variant,
+                    quantity_to_allocate=quantity_sold,
+                    invoice_item=invoice_item,
+                    unit_price=unit_price,
+                    user=user,
+                    notes=notes,
+                    available_logs=logs_by_variant[variant.pk],
+                    defer_writes=True,
+                )
+
+                variant.quantity = variant.quantity - quantity_sold
+                variant.updated_at = now
+                updated_variants[variant.pk] = variant
+
+                all_new_sale_logs.extend(allocation_result["logs"])
+                for ulog in allocation_result["updated_logs"]:
+                    all_updated_logs[ulog.pk] = ulog
+
+                results.append(
+                    {
+                        "success": True,
+                        "quantity_sold": quantity_sold,
+                        "remaining_stock": variant.quantity,
+                        "total_amount": quantity_sold * unit_price,
+                        "cogs": allocation_result["total_cogs"],
+                        "gross_profit": (quantity_sold * unit_price)
+                        - allocation_result["total_cogs"],
+                        "allocation_logs": allocation_result["logs"],
+                        "insufficient_stock_warning": allocation_result.get(
+                            "insufficient_stock", False
+                        ),
+                    }
+                )
+
+            if all_new_sale_logs:
+                InventoryLog.objects.bulk_create(all_new_sale_logs)
+            if all_updated_logs:
+                InventoryLog.objects.bulk_update(
+                    list(all_updated_logs.values()), ["remaining_quantity"]
+                )
+            if updated_variants:
+                ProductVariant.objects.bulk_update(
+                    list(updated_variants.values()), ["quantity", "updated_at"]
+                )
+
+            return results
+
+    @staticmethod
     def _allocate_fifo(
         variant,
         quantity_to_allocate,
@@ -346,6 +446,8 @@ class InventoryService:
         unit_price=None,
         user=None,
         notes="",
+        available_logs=None,
+        defer_writes=False,
     ):
         """Internal method to perform FIFO allocation
 
@@ -356,6 +458,8 @@ class InventoryService:
             unit_price: Selling price per unit (optional)
             user: The user performing the action (optional)
             notes: Additional notes for the log (optional)
+            available_logs: Pre-locked candidate stock logs (optional)
+            defer_writes: If True, skip DB writes and return pending logs
 
         Returns:
             dict: Allocation results including logs, COGS, and insufficient stock flag
@@ -365,17 +469,18 @@ class InventoryService:
         total_cogs = Decimal("0")
         insufficient_stock = False
 
-        # Get available stock logs in FIFO order (oldest first)
-        available_logs = InventoryLog.objects.select_for_update().filter(
-            variant=variant,
-            transaction_type__in=[
-                InventoryLog.TransactionTypes.STOCK_IN,
-                InventoryLog.TransactionTypes.INITIAL,
-                InventoryLog.TransactionTypes.RETURN,
-                InventoryLog.TransactionTypes.CANCEL,
-            ],
-            remaining_quantity__gt=0,
-        ).order_by("timestamp", "pk")
+        if available_logs is None:
+            # Get available stock logs in FIFO order (oldest first)
+            available_logs = InventoryLog.objects.select_for_update().filter(
+                variant=variant,
+                transaction_type__in=[
+                    InventoryLog.TransactionTypes.STOCK_IN,
+                    InventoryLog.TransactionTypes.INITIAL,
+                    InventoryLog.TransactionTypes.RETURN,
+                    InventoryLog.TransactionTypes.CANCEL,
+                ],
+                remaining_quantity__gt=0,
+            ).order_by("timestamp", "pk")
 
         # Allocate from available stock logs
         current_variant_quantity = variant.quantity
@@ -384,12 +489,14 @@ class InventoryService:
         for stock_log in available_logs:
             if remaining_to_allocate <= 0:
                 break
+            if stock_log.remaining_quantity <= 0:
+                continue
 
             allocatable = min(stock_log.remaining_quantity, remaining_to_allocate)
 
             new_quantity_after_allocation = current_variant_quantity - allocatable
 
-            sale_log = InventoryLog.objects.create(
+            sale_log = InventoryLog(
                 variant=variant,
                 transaction_type=InventoryLog.TransactionTypes.SALE,
                 quantity_change=-allocatable,
@@ -418,16 +525,12 @@ class InventoryService:
             remaining_to_allocate -= allocatable
             current_variant_quantity -= allocatable
 
-        # Batch update remaining quantities
-        if updated_logs:
-            InventoryLog.objects.bulk_update(updated_logs, ["remaining_quantity"])
-
         # Handle insufficient stock (negative inventory)
         if remaining_to_allocate > 0:
             insufficient_stock = True
 
             # Create sale log for the unallocated quantity
-            sale_log = InventoryLog.objects.create(
+            sale_log = InventoryLog(
                 variant=variant,
                 transaction_type=InventoryLog.TransactionTypes.SALE,
                 quantity_change=-remaining_to_allocate,
@@ -445,8 +548,15 @@ class InventoryService:
             )
             allocation_logs.append(sale_log)
 
+        if not defer_writes:
+            if allocation_logs:
+                InventoryLog.objects.bulk_create(allocation_logs)
+            if updated_logs:
+                InventoryLog.objects.bulk_update(updated_logs, ["remaining_quantity"])
+
         return {
             "logs": allocation_logs,
+            "updated_logs": updated_logs,
             "total_cogs": total_cogs,
             "insufficient_stock": insufficient_stock,
         }

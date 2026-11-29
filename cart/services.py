@@ -2,13 +2,17 @@
 Service layer for Cart operations: item management, price calculations, and barcode processing.
 """
 
+import logging
 from decimal import Decimal, InvalidOperation
+
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum, Value
 from django.db.models.functions import Coalesce
 
 from inventory.models import BarcodeMapping, ProductVariant
 from setting.models import ShopDetails
 from .models import Cart, CartItem
+
+logger = logging.getLogger(__name__)
 
 
 class CartService:
@@ -80,10 +84,11 @@ class CartService:
         # Create a lookup for quick exclusion
         variant_data = {
             v.id: {
-                "mrp": float(v.mrp),
-                "final_price": float(getattr(v, "final_price", v.mrp)),
-                "purchase_price": float(v.purchase_price)
-            } for v in variants
+                "mrp": v.mrp,
+                "final_price": getattr(v, "final_price", v.mrp),
+                "purchase_price": v.purchase_price,
+            }
+            for v in variants
         }
         variant_ids = list(variant_data.keys())
 
@@ -102,19 +107,22 @@ class CartService:
             )
             for sale in recent_sales:
                 v_id = sale["product_variant_id"]
-                p = float(sale["unit_price"])
-                
+                p = sale["unit_price"]
+
                 # Exclude standard prices
                 vd = variant_data[v_id]
-                if p == vd["mrp"] or p == vd["final_price"] or p == vd["purchase_price"]:
+                if p in (
+                    vd["mrp"],
+                    vd["final_price"],
+                    vd["purchase_price"],
+                ):
                     continue
-                    
-                if v_id not in frequent_prices_map:
-                    frequent_prices_map[v_id] = []
-                if p not in frequent_prices_map[v_id] and len(frequent_prices_map[v_id]) < 3:
-                    frequent_prices_map[v_id].append(p)
+
+                prices = frequent_prices_map.setdefault(v_id, [])
+                if p not in prices and len(prices) < 3:
+                    prices.append(p)
         except Exception:  # pylint: disable=broad-exception-caught
-            pass
+            logger.exception("Unable to fetch frequent sold prices")
 
         return frequent_prices_map
 

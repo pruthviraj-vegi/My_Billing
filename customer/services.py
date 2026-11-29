@@ -6,6 +6,7 @@ Extracts business logic from signals and views into reusable, testable services.
 """
 
 import logging
+from contextvars import ContextVar
 from decimal import Decimal
 
 from django.db import transaction
@@ -21,7 +22,6 @@ from django.db.models import (
     When,
 )
 from django.db.models.functions import Coalesce
-from django.db.models.signals import post_delete
 from django.dispatch import Signal
 
 from customer.models import CustomerCreditSummary
@@ -32,6 +32,9 @@ from .models import Customer, Payment
 logger = logging.getLogger(__name__)
 
 reallocation_complete = Signal()
+_customer_reallocation_active = ContextVar(
+    "customer_reallocation_active", default=False
+)
 
 
 class CustomerPaymentService:
@@ -41,6 +44,11 @@ class CustomerPaymentService:
     Originally embedded in customer/signals.py (~485 lines), now extracted
     for testability and separation of concerns.
     """
+
+    @staticmethod
+    def is_reallocation_active() -> bool:
+        """Return whether this execution context is rebuilding allocations."""
+        return _customer_reallocation_active.get()
 
     @staticmethod
     @transaction.atomic
@@ -110,12 +118,7 @@ class CustomerPaymentService:
                 )
             return
 
-        # Temporarily disconnect allocation-delete signal to prevent recursion
-        from customer.signals import (  # pylint: disable=import-outside-toplevel,cyclic-import
-            reallocate_on_allocation_delete,
-        )
-
-        post_delete.disconnect(reallocate_on_allocation_delete, sender=PaymentAllocation)
+        token = _customer_reallocation_active.set(True)
         try:
             CustomerPaymentService._perform_reallocation(
                 customer=customer,
@@ -125,9 +128,7 @@ class CustomerPaymentService:
                 skip_signals=skip_signals,
             )
         finally:
-            post_delete.connect(
-                reallocate_on_allocation_delete, sender=PaymentAllocation
-            )
+            _customer_reallocation_active.reset(token)
 
         reallocation_complete.send(sender=CustomerPaymentService, customer=customer)
 
@@ -139,7 +140,7 @@ class CustomerPaymentService:
         purchased_payments: list[Payment],
         skip_signals: bool,
     ) -> None:
-        """Internal: execute the FIFO allocation after signal disconnection."""
+        """Internal: rebuild allocations while recursion suppression is active."""
 
         # Delete existing allocations for this customer
         PaymentAllocation.objects.filter(

@@ -12,7 +12,67 @@ from django.utils import timezone
 from invoice.choices import RefundStatusChoices
 from invoice.models import Invoice, ReturnInvoice, ReturnInvoiceItem
 
+from base.decorators import query_debugger
+
 logger = logging.getLogger(__name__)
+
+class InvoiceCreationService:
+    """Create an invoice from a locked cart and apply its stock changes."""
+
+    @staticmethod
+    @query_debugger
+    @transaction.atomic
+    def create_from_cart(cart, invoice, user):
+        """Save invoice items, consume stock, and remove the completed cart."""
+        from inventory.services import InventoryService
+        from invoice.models import InvoiceItem
+
+        invoice.cart_no = cart.id
+        invoice.amount = cart.total_amount
+        invoice.modified_by = user
+        invoice.created_by = user
+        invoice.save()
+
+        cart_items = list(
+            cart.cart_items.select_related(
+                "product_variant__product__hsn_code"
+            ).all()
+        )
+        invoice_items = []
+        for item in cart_items:
+            hsn_code = item.product_variant.product.hsn_code
+            invoice_items.append(
+                InvoiceItem(
+                    invoice=invoice,
+                    product_variant=item.product_variant,
+                    quantity=item.quantity,
+                    unit_price=item.price,
+                    purchase_price=item.product_variant.purchase_price,
+                    mrp=item.product_variant.mrp,
+                    commission_percentage=item.product_variant.commission_percentage,
+                    hsn_code=hsn_code,
+                    gst_percentage=hsn_code.gst_percentage,
+                    cess_rate=hsn_code.cess_rate,
+                )
+            )
+        InvoiceItem.objects.bulk_create(invoice_items)
+
+        sale_entries = [
+            {
+                "variant": item.product_variant,
+                "quantity_sold": item.quantity,
+                "invoice_item": invoice_item,
+                "notes": (
+                    f"Invoice {invoice.invoice_number}"
+                    f" - {item.product_variant.product.name}"
+                ),
+            }
+            for item, invoice_item in zip(cart_items, invoice_items)
+        ]
+        InventoryService.bulk_sale(sale_entries, user=user)
+
+        cart.delete()
+        return invoice
 
 
 class InvoiceCancellationService:
@@ -144,6 +204,7 @@ class ReturnInvoiceService:
     """Handles state transitions for return invoices."""
 
     @staticmethod
+    @transaction.atomic
     def approve(return_invoice, user):
         """Approve a pending return invoice.
 
@@ -167,6 +228,7 @@ class ReturnInvoiceService:
         return_invoice.save()
 
     @staticmethod
+    @transaction.atomic
     def process(return_invoice, user):
         """Process an approved return invoice.
 

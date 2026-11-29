@@ -89,4 +89,6 @@ def reallocate_on_invoice_delete(sender, instance, **kwargs):  # pylint: disable
 @receiver(post_delete, sender=SupplierPaymentAllocation)
 def reallocate_on_allocation_delete(sender, instance, **kwargs):  # pylint: disable=unused-argument
     """When an allocation is deleted, reallocate via service layer."""
+    if SupplierPaymentService.is_reallocation_active():
+        return
     SupplierPaymentService.reallocate(instance.payment.supplier)

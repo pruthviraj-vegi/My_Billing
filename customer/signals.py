@@ -5,9 +5,7 @@ Signal handlers are thin dispatchers — all business logic lives in customer/se
 """
 
 import logging
-from collections import defaultdict
 
-from django.db import transaction
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 
@@ -116,41 +114,20 @@ def reallocate_on_invoice_delete(sender, instance, **kwargs):  # pylint: disable
 @receiver(post_delete, sender=PaymentAllocation)
 def reallocate_on_allocation_delete(sender, instance, **kwargs):  # pylint: disable=unused-argument
     """When an allocation is deleted, reallocate via service layer."""
-    CustomerPaymentService.reallocate(instance.payment.customer)
-
-
-# ── Batch update queue (for return invoice changes) ──
-
-_pending_updates: dict[str, set[int]] = defaultdict(set)
-
-
-def queue_customer_update(customer_id: int) -> None:
-    """Queue customer for batch credit summary update."""
-    _pending_updates[transaction.get_connection().alias].add(customer_id)
-
-
-def process_queued_updates() -> None:
-    """Process all queued credit summary updates in a single batch."""
-    connection_alias = transaction.get_connection().alias
-    customer_ids = _pending_updates.pop(connection_alias, set())
-
-    if not customer_ids:
+    if CustomerPaymentService.is_reallocation_active():
         return
-
-    for customer_id in customer_ids:
-        try:
-            customer = Customer.objects.get(id=customer_id)
-            CustomerCreditSummary.recalculate_for_customer(customer)
-        except (Customer.DoesNotExist, ValueError, TypeError) as e:
-            logger.error("Failed to update summary for customer %s: %s", customer_id, e)
+    CustomerPaymentService.reallocate(instance.payment.customer)
 
 
 @receiver([post_save, post_delete], sender="invoice.ReturnInvoice")
 def handle_return_change(sender, instance, **kwargs):  # pylint: disable=unused-argument
-    """Queue credit summary update when return invoice changes."""
+    """Recalculate customer credit before an approved return transaction commits."""
     if instance.status in ("APPROVED", "COMPLETED"):
-        queue_customer_update(instance.customer_id)
-        transaction.on_commit(process_queued_updates)
+        try:
+            customer = Customer.objects.get(pk=instance.customer_id)
+        except Customer.DoesNotExist:
+            return
+        CustomerCreditSummary.recalculate_for_customer(customer)
 
 
 @receiver(post_save, sender="customer.Customer")

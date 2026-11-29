@@ -299,7 +299,7 @@
               </div>
               {% if cart.advance_payment > 0 %}
               <div class="total-row">
-                <span class="total-label">Cart Advance (display only):</span>
+                <span class="total-label">Cart Advance:</span>
                 <span class="total-value text-success" id="cartAdvanceDisplay">{{ cart.advance_payment|currency }}</span>
               </div>
               {% endif %}
@@ -308,7 +308,7 @@
                 <span class="total-value text-success" id="advanceDisplay">0.00</span>
               </div>
               <div class="total-row total-final">
-                <span class="total-label" id="finalBalanceLabel">{% if form.payment_type.value == 'CREDIT' or form.instance.payment_type == 'CREDIT' %}Balance Due:{% else %}Final Amount:{% endif %}</span>
+                <span class="total-label" id="finalBalanceLabel">{% if form.payment_type.value == 'CREDIT' or form.instance.payment_type == 'CREDIT' %}Balance Due:{% elif cart.advance_payment > 0 %}Balance Due:{% else %}Final Amount:{% endif %}</span>
                 <span class="total-value" id="balanceDisplay">0.00</span>
               </div>
             </div>
@@ -471,7 +471,7 @@
       const advance = parseFloat(advanceAmountField.value.replace(/,/g, '')) || 0;
 
       const total = subTotal - discount;
-      const balance = total - advance;
+      const balance = total - cartAdvanceVal - advance;
 
       subTotalDisplay.textContent = formatCurrency(subTotal);
       discountDisplay.textContent = formatCurrency(discount);
@@ -498,7 +498,7 @@
           advanceSummaryRow.classList.remove('is-open');
         }
         if (finalBalanceLabel) {
-          finalBalanceLabel.textContent = 'Final Amount:';
+          finalBalanceLabel.textContent = cartAdvanceVal > 0 ? 'Balance Due:' : 'Final Amount:';
         }
 
         // Make advance amount and due date readonly for cash invoices

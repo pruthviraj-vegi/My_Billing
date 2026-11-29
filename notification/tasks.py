@@ -92,10 +92,7 @@ def send_customer_message_task(self, log_id):
             )
 
         elif mtype == "balance":
-            try:
-                balance_amount = customer.credit_summary.balance_amount
-            except Exception:
-                balance_amount = 0.0
+            balance_amount = customer.credit_summary.balance_amount
 
             today_str = timezone.now().strftime("%d-%m-%Y")
             response = send_template(
@@ -104,7 +101,7 @@ def send_customer_message_task(self, log_id):
                 settings.WA_BALANCE_TEMPLATE,
                 {
                     "customer_name": customer.name,
-                    "balance": str(float(balance_amount)),
+                    "balance": str(balance_amount),
                     "date": today_str,
                 },
                 "",
@@ -120,7 +117,7 @@ def send_customer_message_task(self, log_id):
                 settings.WA_PAYMENT_TEMPLATE,
                 {
                     "customer_name": payment.customer.name,
-                    "amount": str(float(payment.amount)),
+                    "amount": str(payment.amount),
                     "date": payment.created_at.strftime("%d-%m-%Y"),
                     "payment_id": str(payment.id),
                 },

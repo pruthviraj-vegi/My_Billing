@@ -1178,8 +1178,11 @@ class CartManager {
             this.dom.totalAmount.textContent = this.format(roundedActual);
         }
 
+        const advancePaymentEl = document.getElementById('advancePayment');
+        const advance = advancePaymentEl ? parseFloat(advancePaymentEl.dataset.advance || '0') || 0 : 0;
+
         const discount = Math.max(0, roundedSelling - roundedActual);
-        const netAmount = roundedActual;
+        const netAmount = roundedActual - advance;
 
         if (typeof updateCount === 'function') {
             updateCount('totalItems', roundedQty);

@@ -41,12 +41,10 @@ from base.decorators import required_permission, RequiredPermissionMixin, query_
 from cart.models import Cart
 from customer.forms import CustomerForm
 from customer.models import Customer
-from inventory.services import InventoryService
-
-
 from invoice.choices import PaymentStatusChoices, RefundStatusChoices
 from invoice.form import InvoiceForm
 from invoice.models import Invoice, InvoiceItem, ReturnInvoice, ReturnInvoiceItem
+from invoice.services import InvoiceCreationService
 from setting.models import ShopDetails, ReportConfiguration
 
 
@@ -816,61 +814,29 @@ class CreateInvoice(RequiredPermissionMixin, View):
             return redirect("cart:get_cart_data", pk=cart.id)
         form = self.form_class(request.POST)
         if form.is_valid():
-            with transaction.atomic():
-                invoice = form.save(commit=False)
-                invoice.cart_no = cart.id
-                invoice.amount = cart_total
-                invoice.modified_by = request.user
-                invoice.created_by = request.user
-                invoice.save()
-
-                InventoryService.lock_variants(
-                    cart.cart_items.values_list("product_variant_id", flat=True)
-                )
-                for item in cart.cart_items.select_related(
-                    "product_variant__product"
-                ).all():
-                    invoice_item = InvoiceItem.objects.create(
-                        invoice=invoice,
-                        product_variant=item.product_variant,
-                        quantity=item.quantity,
-                        unit_price=item.price,
-                        purchase_price=item.product_variant.purchase_price,
-                        mrp=item.product_variant.mrp,
-                        commission_percentage=item.product_variant.commission_percentage,
-                    )
-                    InventoryService.sale(
-                        variant=item.product_variant,
-                        quantity_sold=item.quantity,
-                        user=request.user,
-                        notes=(
-                            f"Invoice {invoice.invoice_number}"
-                            f" - {item.product_variant.product.name}"
-                        ),
-                        invoice_item=invoice_item,
-                    )
-
-                cart.delete()
-                messages.success(request, "Invoice created successfully")
-                shop_details = ShopDetails.get_active()
-                report_config = ReportConfiguration.get_default_config(
-                    ReportConfiguration.ReportType.INVOICE
-                )
-                is_direct_print_enabled = bool(
-                    report_config and report_config.is_direct_print_enabled
-                ) or bool(
-                    shop_details and getattr(shop_details, "is_direct_print_enabled", False)
-                )
-                return render(
-                    request,
-                    "intermediate_page.html",
-                    {
-                        "invoice_no": invoice.id,
-                        "shop_details": shop_details,
-                        "report_config": report_config,
-                        "is_direct_print_enabled": is_direct_print_enabled,
-                    },
-                )
+            invoice = InvoiceCreationService.create_from_cart(
+                cart, form.save(commit=False), request.user
+            )
+            messages.success(request, "Invoice created successfully")
+            shop_details = ShopDetails.get_active()
+            report_config = ReportConfiguration.get_default_config(
+                ReportConfiguration.ReportType.INVOICE
+            )
+            is_direct_print_enabled = bool(
+                report_config and report_config.is_direct_print_enabled
+            ) or bool(
+                shop_details and getattr(shop_details, "is_direct_print_enabled", False)
+            )
+            return render(
+                request,
+                "intermediate_page.html",
+                {
+                    "invoice_no": invoice.id,
+                    "shop_details": shop_details,
+                    "report_config": report_config,
+                    "is_direct_print_enabled": is_direct_print_enabled,
+                },
+            )
 
         else:
             context = {"cart": cart, "form": form, "title": "Create Invoice"}

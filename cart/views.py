@@ -411,7 +411,7 @@ def scan_barcode(request):
                     "simple_name": product_variant.simple_name,
                     "purchase_price": float(product_variant.purchase_price),
                     "product_name": product_variant.product.brand,
-                    "frequent_sold_prices": frequent_sold_prices,
+                    "frequent_sold_prices": [str(price) for price in frequent_sold_prices],
                 },
             }
 
