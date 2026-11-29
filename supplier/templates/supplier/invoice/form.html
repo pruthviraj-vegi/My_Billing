@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block style_sections %}css-supplier-media css-supplier-invoice-form{% endblock style_sections %}
 {% load static %}
 {% load custom_filters %}
 {% block title %}
@@ -6,214 +7,9 @@
 {% endblock title %}
 
 {% block extra_css %}
-<style>
-/* Media Upload Styles */
-.media-drop-zone {
-  border: 2px dashed var(--border-color, #cbd5e1);
-  border-radius: 8px;
-  padding: 24px;
-  text-align: center;
-  background-color: var(--bg-body, #f8fafc);
-  cursor: pointer;
-  transition: border-color 0.2s, background-color 0.2s;
-  margin-bottom: 20px;
-}
+<!-- Extracted supplier form styles -->
 
-.media-drop-zone:hover, .media-drop-zone.drag-over {
-  border-color: var(--primary, #3b82f6);
-  background-color: var(--primary-bg, #eff6ff);
-}
 
-.drop-zone-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.drop-zone-icon {
-  font-size: 32px;
-  color: var(--text-secondary, #64748b);
-}
-
-.drop-zone-text {
-  font-size: 14px;
-  color: var(--text-primary, #334155);
-  margin: 0;
-}
-
-.drop-zone-browse {
-  color: var(--primary, #3b82f6);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.drop-zone-hint {
-  font-size: 12px;
-  color: var(--text-secondary, #64748b);
-  margin: 0;
-}
-
-/* Media File Items */
-.media-file-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.media-file-item {
-  display: flex;
-  align-items: center;
-  padding: 12px;
-  background-color: var(--bg-surface, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 6px;
-  gap: 12px;
-}
-
-.media-file-icon {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  background-color: var(--bg-body, #f1f5f9);
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.media-thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.media-pdf-icon {
-  font-size: 24px;
-  color: var(--danger, #ef4444);
-}
-
-.media-file-info {
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.media-file-name {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary, #1e293b);
-  text-decoration: none;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.media-file-name:hover {
-  text-decoration: underline;
-}
-
-.media-file-date {
-  font-size: 11px;
-  color: var(--text-secondary, #64748b);
-}
-
-.media-delete-btn, .media-remove-btn {
-  background: none;
-  border: none;
-  color: var(--danger, #ef4444);
-  cursor: pointer;
-  padding: 8px;
-  border-radius: 4px;
-  transition: background-color 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.media-delete-btn:hover, .media-remove-btn:hover {
-  background-color: var(--danger-bg, #fee2e2);
-}
-
-.badge-pending {
-  background-color: var(--warning-bg, #fef3c7);
-  color: var(--warning, #d97706);
-  border: 1px solid var(--warning-border, #fde68a);
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-weight: 600;
-}
-.details-form textarea[name="notes"] {
-  height: 148px;
-  resize: vertical;
-}
-
-/* Fluid Animated Conditional Fields */
-.fluid-conditional-field {
-  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              max-height 0.32s cubic-bezier(0.16, 1, 0.3, 1),
-              margin 0.3s ease,
-              padding 0.3s ease;
-  overflow: hidden;
-  will-change: opacity, transform, max-height;
-}
-
-.fluid-conditional-field.is-hidden {
-  opacity: 0 !important;
-  max-height: 0 !important;
-  transform: translateY(-8px) scale(0.98);
-  pointer-events: none !important;
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  visibility: hidden;
-}
-
-.fluid-conditional-field.is-visible {
-  opacity: 1 !important;
-  max-height: 250px !important;
-  transform: translateY(0) scale(1);
-  pointer-events: auto !important;
-  visibility: visible;
-}
-
-/* Fluid Animated Summary Rows */
-.total-row.fluid-row {
-  transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-              max-height 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-              padding 0.28s ease,
-              margin 0.28s ease;
-  overflow: hidden;
-}
-
-.total-row.fluid-row.is-hidden {
-  opacity: 0 !important;
-  max-height: 0 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
-  transform: translateY(-4px);
-  pointer-events: none;
-  visibility: hidden;
-}
-
-.total-row.fluid-row.is-visible {
-  opacity: 1 !important;
-  max-height: 60px !important;
-  transform: translateY(0);
-  pointer-events: auto;
-  visibility: visible;
-}
-</style>
 {% endblock extra_css %}
 {% block content %}
   <!-- Page Header -->
@@ -248,10 +44,10 @@
           autocomplete="off"
           id="invoiceForm">
       {% csrf_token %}
-      
+
       <div class="row">
         <!-- LEFT COLUMN: Invoice Details, Notes & Attachments -->
-        <div class="col-lg-9 col-md-8 col-12 form-main-column mb-3">
+        <div class="col-lg-9 col-md-8 col-12 layout-main-column mb-3">
           <div class="form-card">
             <div class="info-summary mb-4">
               <h4>Supplier: {{ supplier.name }}</h4>
@@ -408,7 +204,7 @@
                     </small>
                   </div>
                 </div>
-                
+
               </div>
             </div>            <!-- Notes & Attachments Section -->
             <div class="form-section mb-0">
@@ -486,7 +282,7 @@
                           </div>
                         {% endfor %}
                       {% endif %}
-                      
+
                       {% if not invoice or not media_files %}
                         <p class="text-muted small" id="noAttachmentsMsg">No attachments selected.</p>
                       {% endif %}
@@ -499,7 +295,7 @@
         </div>
 
         <!-- RIGHT COLUMN: Amount Summary & Actions -->
-        <div class="col-lg-3 col-md-4 col-12 form-sidebar-column">
+        <div class="col-lg-3 col-md-4 col-12 layout-sidebar-column">
           <div class="form-card sticky-summary-card">
             <!-- Amount Summary Section -->
             <div class="form-section mb-0">
@@ -533,7 +329,7 @@
             </div>
 
             <!-- Form Actions -->
-            <div class="cart-sidebar-actions mt-3 pt-3 border-top">
+            <div class="sidebar-actions mt-3 pt-3 border-top">
               <!-- Submit is the solid primary button -->
               <button type="submit" class="btn btn-primary submit-cart-btn">
                 <i class="fas fa-save"></i>
@@ -566,7 +362,7 @@
     let invoiceTypeGroup, gstTypeGroup, subTotalGroup, taxFieldGroup, cgstField, igstField, adjustmentGroup
     let subTotalDisplay, cgstDisplay, sgstDisplay, igstDisplay, adjustmentDisplay, totalAmountDisplay
     let cgstDisplayRow, sgstDisplayRow, igstDisplayRow
-    
+
     // Global functions
     function updateFormState() {
       const invoiceType = invoiceTypeSelect.value
@@ -581,10 +377,10 @@
       const gstType = gstTypeSelect.value
       const isCgstSgst = isGstApplicable && gstType === 'CGST_SGST'
       const isIgst = isGstApplicable && gstType === 'IGST'
-    
+
       // Show/hide the GST Type dropdown
       setVisibility(gstTypeGroup, isGstApplicable)
-    
+
       // Show/hide Tax Column and toggle between CGST & IGST in place
       if (taxFieldGroup) {
         taxFieldGroup.style.display = isGstApplicable ? '' : 'none'
@@ -593,12 +389,12 @@
         cgstField.style.display = isCgstSgst ? '' : 'none'
         igstField.style.display = isIgst ? '' : 'none'
       }
-    
+
       // Show/hide CGST/SGST/IGST display rows in the summary
       setVisibility(cgstDisplayRow, isCgstSgst)
       setVisibility(sgstDisplayRow, isCgstSgst)
       setVisibility(igstDisplayRow, isIgst)
-    
+
       // Clear input values if they are hidden to prevent miscalculations
       if (!isCgstSgst) {
         cgstInput.value = '0'
@@ -606,11 +402,11 @@
       if (!isIgst) {
         igstInput.value = '0'
       }
-    
+
       // Auto-calculate GST and update totals after any state change
       autoCalculateGST()
     }
-    
+
     function updateTotals() {
       // Helper function to safely parse numbers
       const parseNumber = (val) => parseFloat(val ? val.toString().replace(/[^\d.-]/g, '') : '') || 0;
@@ -619,10 +415,10 @@
       const cgst = parseNumber(cgstInput.value);
       const igst = parseNumber(igstInput.value);
       const adjustment = parseNumber(adjustmentInput.value);
-    
+
       // In CGST/SGST, total tax is cgst + sgst (where sgst = cgst)
       const total = subTotal + cgst * 2 + igst + adjustment
-    
+
       subTotalDisplay.textContent = formatCurrency(subTotal)
       cgstDisplay.textContent = formatCurrency(cgst)
       sgstDisplay.textContent = formatCurrency(cgst) // SGST is always the same as CGST
@@ -630,13 +426,13 @@
       adjustmentDisplay.textContent = formatCurrency(adjustment)
       totalAmountDisplay.textContent = formatCurrency(total)
     }
-    
+
     function autoCalculateGST() {
       // Clean subtotal before calculating
       const subTotal = parseFloat(subTotalInput.value ? subTotalInput.value.toString().replace(/[^\d.-]/g, '') : '') || 0;
       const invoiceType = invoiceTypeSelect.value
       const gstType = gstTypeSelect.value
-    
+
       if (invoiceType === 'GST_APPLICABLE') {
         if (gstType === 'CGST_SGST') {
           // CGST = 2.5% of sub-total, SGST = 2.5% of sub-total
@@ -648,11 +444,11 @@
           igstInput.value = formatCurrency(igstAmount)
         }
       }
-    
+
       // Update totals immediately after setting GST values
       updateTotals()
     }
-    
+
     function setVisibility(element, isVisible) {
       if (!element) return;
       if (isVisible) {
@@ -664,7 +460,7 @@
         element.classList.add('is-hidden');
       }
     }
-    
+
     document.addEventListener('DOMContentLoaded', function () {
       // --- Element Selections ---
       invoiceTypeSelect = document.getElementById('{{ form.invoice_type.id_for_label }}')
@@ -673,7 +469,7 @@
       cgstInput = document.getElementById('{{ form.cgst_amount.id_for_label }}')
       igstInput = document.getElementById('{{ form.igst_amount.id_for_label }}')
       adjustmentInput = document.getElementById('{{ form.adjustment_amount.id_for_label }}')
-    
+
       // Input Groups
       invoiceTypeGroup = document.getElementById('invoiceTypeGroup')
       gstTypeGroup = document.getElementById('gstTypeGroup')
@@ -682,7 +478,7 @@
       cgstField = document.getElementById('cgstField')
       igstField = document.getElementById('igstField')
       adjustmentGroup = document.getElementById('adjustmentGroup')
-    
+
       // Display Elements
       subTotalDisplay = document.getElementById('subTotalDisplay')
       cgstDisplay = document.getElementById('cgstDisplay')
@@ -693,23 +489,23 @@
       cgstDisplayRow = document.getElementById('cgstDisplayRow')
       sgstDisplayRow = document.getElementById('sgstDisplayRow')
       igstDisplayRow = document.getElementById('igstDisplayRow')
-    
+
       // --- Event Listeners ---
-    
+
       // --- Event Listeners ---
-    
+
       // Listen for changes on the two select dropdowns
       invoiceTypeSelect.addEventListener('change', updateFormState)
       gstTypeSelect.addEventListener('change', updateFormState)
-    
+
       // Listen for input on any financial field to update the totals in real-time
       ;[subTotalInput, cgstInput, igstInput, adjustmentInput].forEach((input) => {
         input.addEventListener('input', updateTotals)
       })
-    
+
       // Auto-calculate GST when sub-total changes
       subTotalInput.addEventListener('input', autoCalculateGST)
-      
+
       // Clean inputs on form submission
       document.getElementById('invoiceForm').addEventListener('submit', function(e) {
         ;[subTotalInput, cgstInput, igstInput, adjustmentInput].forEach(function(input) {
@@ -718,9 +514,9 @@
           }
         });
       });
-    
+
       // --- Initial State ---
-    
+
       // Set the correct form state when the page loads
       updateFormState()
     })
@@ -767,7 +563,7 @@
 
         const item = document.createElement('div')
         item.className = 'media-file-item'
-        
+
         if (isPending) {
           item.id = 'pending-item-' + index
           item.innerHTML = `
@@ -815,16 +611,16 @@
         const name = file.name
         const ext = name.includes('.') ? '.' + name.split('.').pop().toLowerCase() : ''
         const allowedExts = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.webp']
-        
+
         if (!allowedExts.includes(ext)) {
           return `Unsupported file type '${ext}'. Allowed types: PDF, JPEG, PNG, GIF, WebP.`
         }
-        
+
         const maxSize = 10 * 1024 * 1024 // 10 MB
         if (file.size > maxSize) {
           return `File too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Maximum allowed size is 10 MB.`
         }
-        
+
         return null
       }
 
@@ -919,7 +715,7 @@
           fileInput.value = ''
         }
       })
-      
+
       dropZone.addEventListener('click', (e) => {
         if (!e.target.closest('label') && !e.target.closest('input')) fileInput.click()
       })
@@ -931,15 +727,15 @@
 
         const idx = parseInt(btn.dataset.index)
         pendingFiles.splice(idx, 1)
-        
+
         mediaList.innerHTML = ''
         pendingFiles.forEach((f, i) => {
           renderFileItem(f, true, i)
         })
-        
+
         syncFileInput()
         updateCount()
-        
+
         if (pendingFiles.length === 0) {
           mediaList.innerHTML = '<p class="text-muted small" id="noAttachmentsMsg">No attachments selected.</p>'
         }

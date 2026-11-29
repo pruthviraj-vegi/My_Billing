@@ -3,7 +3,7 @@
     {% for token in page_obj %}
         <tr>
             <td>
-                <a href="{% url 'api_tokens:detail' token.id %}" class="text-primary font-weight-bold">
+                <a href="{% url 'api_tokens:detail' token.id %}" class="text-primary fw-bold">
                     {{ token.name }}
                 </a>
                 {% if token.purpose %}

@@ -7,7 +7,7 @@
 {% block content %}
     <!-- Page Header -->
     <div class="page-header">
-        <h2 class="heading page-title">{{ title }}</h2>
+        <h2 class="page-title">{{ title }}</h2>
         <div class="page-actions">
             <a href="{% url 'invoice:return_home' %}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i>
@@ -36,9 +36,9 @@
         <span class="breadcrumb-active">{{ return_invoice.return_number }}</span>
     </nav>
     <!-- Main Layout -->
-    <div class="col d-flex flex-row detail-layout two-column-layout">
+    <div class="col d-flex flex-row two-column-layout sidebar-first">
         <!-- Left Column - Return Details & Summary Sidebar -->
-        <div class="col-md-3 d-flex flex-column gap-2 details-sidebar-column layout-sidebar-column">
+        <div class="col-md-3 d-flex flex-column gap-2 layout-sidebar-column">
             <!-- Return Details Column -->
             <div class="sidebar-card">
                 <div class="sidebar-card-header">

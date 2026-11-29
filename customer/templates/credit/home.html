@@ -7,7 +7,7 @@
 {% block content %}
     <!-- Page Header -->
     <div class="page-header">
-        <h2 class="heading page-title">Credit Management</h2>
+        <h2 class="page-title">Credit Management</h2>
         <div class="page-actions">
             {% if perms.customer.export_customers %}
                 <a href="#" id="downloadBtn" class="btn btn-primary">
@@ -93,7 +93,7 @@
                             <i class="fas fa-sliders-h text-primary"></i>
                         </div>
                         <div>
-                            <h5 class="offcanvas-title font-weight-bold mb-0" id="filterDrawerLabel">Filter Credit Customers</h5>
+                            <h5 class="offcanvas-title fw-bold mb-0" id="filterDrawerLabel">Filter Credit Customers</h5>
                             <small class="text-muted">Filter by status, overdue, balance &amp; credit</small>
                         </div>
                     </div>
@@ -106,7 +106,7 @@
                             <i class="fas fa-user-shield text-primary me-2"></i>Account &amp; Debt Status
                         </h6>
                         <div class="mb-3">
-                            <label for="statusFilter" class="form-label font-weight-bold">Balance Status</label>
+                            <label for="statusFilter" class="form-label fw-bold">Balance Status</label>
                             <select name="status" class="form-select" id="statusFilter">
                                 <option value="">All Balances</option>
                                 <option value="outstanding">Outstanding Debt (&gt; 0)</option>
@@ -222,7 +222,7 @@
                             <i class="fas fa-calendar-alt text-primary me-2"></i>Activity Dates
                         </h6>
                         <div class="mb-3">
-                            <label class="form-label font-weight-bold mb-1">Last Invoice Date</label>
+                            <label class="form-label fw-bold mb-1">Last Invoice Date</label>
                             <!-- Quick Date Presets -->
                             <div class="date-preset-group">
                                 <button type="button" class="date-preset-btn" data-preset="today" data-from="#lastInvoiceFromFilter" data-to="#lastInvoiceToFilter">Today</button>
@@ -248,7 +248,7 @@
                             </div>
                         </div>
                         <div>
-                            <label class="form-label font-weight-bold mb-1">Last Payment Date</label>
+                            <label class="form-label fw-bold mb-1">Last Payment Date</label>
                             <div class="row g-2">
                                 <div class="col-6">
                                     <input type="date"

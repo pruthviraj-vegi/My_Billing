@@ -127,16 +127,16 @@
               {% endif %}
             </span>
           </div>
-          <div class="summary-stats-compact">
-            <div class="stat-item-compact">
+          <div class="summary-stats-grid is-compact">
+            <div class="stat-item">
               <span class="stat-number-compact" id="totalCommission">{{ total_commission|currency_abbreviation }}</span>
               <span class="stat-label-compact">Total Commission</span>
             </div>
-            <div class="stat-item-compact">
+            <div class="stat-item">
               <span class="stat-number-compact" id="totalSales">{{ total_sales|currency_abbreviation }}</span>
               <span class="stat-label-compact">Total Sales</span>
             </div>
-            <div class="stat-item-compact">
+            <div class="stat-item">
               <span class="stat-number-compact" id="avgRate">
                 {% if total_sales > 0 %}
                   {{ total_commission|floatformat:2|div:total_sales|floatformat:2|mul:100|floatformat:2 }}%

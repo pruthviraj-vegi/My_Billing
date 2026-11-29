@@ -5,11 +5,11 @@
         <tr>
             <td class="mobile-hide">
                 <a href="{% url 'inventory_bulk_upload:detail' batch.id %}"
-                   class="text-primary font-weight-bold">#{{ batch.id }}</a>
+                   class="text-primary fw-bold">#{{ batch.id }}</a>
             </td>
             <td>
                 <div>
-                    <span class="font-weight-bold text-primary">{{ batch.supplier_invoice.invoice_number }}</span>
+                    <span class="fw-bold text-primary">{{ batch.supplier_invoice.invoice_number }}</span>
                 </div>
             </td>
             <td class="mobile-hide font-monospace">

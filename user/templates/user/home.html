@@ -7,7 +7,7 @@
 {% block content %}
     <!-- Page Header -->
     <div class="page-header">
-        <h2 class="heading page-title">Users Management</h2>
+        <h2 class="page-title">Users Management</h2>
         <div class="page-actions">
             <a href="{% url 'user:sessions' %}" class="btn">
                 <i class="fas fa-user-clock"></i>
@@ -107,7 +107,7 @@
                             <i class="fas fa-sliders-h text-primary"></i>
                         </div>
                         <div>
-                            <h5 class="offcanvas-title font-weight-bold mb-0" id="filterDrawerLabel">Filter Users</h5>
+                            <h5 class="offcanvas-title fw-bold mb-0" id="filterDrawerLabel">Filter Users</h5>
                             <small class="text-muted">Filter by role, status, commission, salary &amp; joined date</small>
                         </div>
                     </div>
@@ -121,7 +121,7 @@
                         </h6>
                         <div class="row g-2 mb-3">
                             <div class="col-6">
-                                <label for="groupFilter" class="form-label font-weight-bold">Role / Group</label>
+                                <label for="groupFilter" class="form-label fw-bold">Role / Group</label>
                                 <select name="group" class="form-select" id="groupFilter">
                                     <option value="">All Roles</option>
                                     {% for group in groups %}
@@ -130,7 +130,7 @@
                                 </select>
                             </div>
                             <div class="col-6">
-                                <label for="staffStatusFilter" class="form-label font-weight-bold">Access Level</label>
+                                <label for="staffStatusFilter" class="form-label fw-bold">Access Level</label>
                                 <select name="staff_status" class="form-select" id="staffStatusFilter">
                                     <option value="">All Users</option>
                                     <option value="staff">Staff Only</option>
@@ -141,7 +141,7 @@
                         </div>
                         <div class="row g-2 mb-3">
                             <div class="col-6">
-                                <label for="statusFilter" class="form-label font-weight-bold">Status</label>
+                                <label for="statusFilter" class="form-label fw-bold">Status</label>
                                 <select name="status" class="form-select" id="statusFilter">
                                     <option value="">All Status</option>
                                     <option value="active">Active Only</option>
@@ -149,7 +149,7 @@
                                 </select>
                             </div>
                             <div class="col-6">
-                                <label for="commissionFilter" class="form-label font-weight-bold">Commission</label>
+                                <label for="commissionFilter" class="form-label fw-bold">Commission</label>
                                 <select name="commission" class="form-select" id="commissionFilter">
                                     <option value="">All Commission</option>
                                     <option value="yes">Commission Eligible</option>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block style_sections %}css-invoice-form{% endblock style_sections %}
 {% load static %}
 {% load custom_filters %}
 {% block title %}
@@ -7,35 +8,7 @@
 
 
 {% block extra_css %}
-<style>
-  .credit-fields-wrapper {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
-    visibility: hidden;
-    transition: grid-template-rows 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
-                opacity 0.22s ease,
-                margin-bottom 0.3s ease,
-                visibility 0.3s;
-    margin-bottom: 0;
-  }
-  .credit-fields-wrapper.is-open {
-    grid-template-rows: 1fr;
-    opacity: 1;
-    visibility: visible;
-    margin-bottom: 0.5rem;
-  }
-  .credit-fields-inner {
-    overflow: hidden;
-    min-height: 0;
-  }
-  #advanceSummaryRow {
-    display: none;
-  }
-  #advanceSummaryRow.is-open {
-    display: flex;
-  }
-</style>
+
 {% endblock extra_css %}
 
 {% block content %}
@@ -90,7 +63,7 @@
 
     <div class="row">
       <!-- LEFT COLUMN: Invoice Details -->
-      <div class="col-lg-9 col-md-8 col-12 form-main-column mb-3">
+      <div class="col-lg-9 col-md-8 col-12 layout-main-column mb-3">
         <div class="form-card">
           <!-- Customer Balance Display -->
           <div id="customer-balance-container" class="alert alert-info alert-flex-hidden">
@@ -98,7 +71,7 @@
               <span id="balance-customer-name"></span>
             </div>
             <div>
-              <span id="balance-amount" class="font-weight-bold"></span>
+              <span id="balance-amount" class="fw-bold"></span>
             </div>
           </div>
 
@@ -306,7 +279,7 @@
       </div>
 
       <!-- RIGHT COLUMN: Amount Summary & Actions -->
-      <div class="col-lg-3 col-md-4 col-12 form-sidebar-column">
+      <div class="col-lg-3 col-md-4 col-12 layout-sidebar-column">
         <div class="form-card sticky-summary-card">
           <!-- Amount Summary Section -->
           <div class="form-section mb-0">
@@ -326,7 +299,7 @@
               </div>
               {% if cart.advance_payment > 0 %}
               <div class="total-row">
-                <span class="total-label">Cart Advance:</span>
+                <span class="total-label">Cart Advance (display only):</span>
                 <span class="total-value text-success" id="cartAdvanceDisplay">{{ cart.advance_payment|currency }}</span>
               </div>
               {% endif %}
@@ -335,13 +308,13 @@
                 <span class="total-value text-success" id="advanceDisplay">0.00</span>
               </div>
               <div class="total-row total-final">
-                <span class="total-label" id="finalBalanceLabel">{% if form.payment_type.value == 'CREDIT' or form.instance.payment_type == 'CREDIT' %}Balance Due:{% elif cart.advance_payment > 0 %}Balance Due:{% else %}Final Amount:{% endif %}</span>
+                <span class="total-label" id="finalBalanceLabel">{% if form.payment_type.value == 'CREDIT' or form.instance.payment_type == 'CREDIT' %}Balance Due:{% else %}Final Amount:{% endif %}</span>
                 <span class="total-value" id="balanceDisplay">0.00</span>
               </div>
             </div>
           </div>
           <!-- Form Actions -->
-          <div class="cart-sidebar-actions mt-3 pt-3 border-top">
+          <div class="sidebar-actions mt-3 pt-3 border-top">
             <!-- Submit is the solid primary button -->
             <button type="submit" class="btn btn-primary submit-cart-btn">
               <i class="fas fa-save"></i>
@@ -498,7 +471,7 @@
       const advance = parseFloat(advanceAmountField.value.replace(/,/g, '')) || 0;
 
       const total = subTotal - discount;
-      const balance = total - cartAdvanceVal - advance;
+      const balance = total - advance;
 
       subTotalDisplay.textContent = formatCurrency(subTotal);
       discountDisplay.textContent = formatCurrency(discount);
@@ -525,7 +498,7 @@
           advanceSummaryRow.classList.remove('is-open');
         }
         if (finalBalanceLabel) {
-          finalBalanceLabel.textContent = cartAdvanceVal > 0 ? 'Balance Due:' : 'Final Amount:';
+          finalBalanceLabel.textContent = 'Final Amount:';
         }
 
         // Make advance amount and due date readonly for cash invoices

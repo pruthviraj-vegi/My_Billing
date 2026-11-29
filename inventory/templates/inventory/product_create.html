@@ -1,40 +1,11 @@
 {% extends "base.html" %}
+{% block style_sections %}css-inventory-product-create{% endblock style_sections %}
 {% load static %}
 {% block title %}
   Create Product
 {% endblock title %}
 {% block extra_css %}
-  <style>
-    .variant-break-divider {
-      position: relative;
-      margin: 1.25rem 0 1rem 0;
-    }
-    .variant-break-divider .divider-line {
-      height: 1px;
-      background: var(--border-color, #dee2e6);
-    }
-    .variant-break-divider .btn {
-      background: var(--bg-surface, #ffffff);
-      border: 1px solid var(--border-color, #dee2e6);
-      color: var(--text-secondary, #6c757d);
-      font-size: 0.8125rem;
-      font-weight: 500;
-      transition: all 0.2s ease-in-out;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-      white-space: nowrap;
-    }
-    .variant-break-divider .btn:hover,
-    .variant-break-divider .btn:focus {
-      background: var(--bg-surface-hover, #f8f9fa);
-      border-color: var(--primary, #0d6efd);
-      color: var(--primary, #0d6efd);
-    }
-    .variant-optional-fields .input-group > .select2-container,
-    .variant-optional-fields .select2-container {
-      width: 100% !important;
-      flex: 1 1 auto;
-    }
-  </style>
+
 {% endblock extra_css %}
 {% block content %}
 
@@ -77,7 +48,7 @@
 
       <div class="row">
         <!-- LEFT COLUMN: Product & Variant Details -->
-        <div class="col-lg-9 col-md-8 col-12 form-main-column mb-3">
+        <div class="col-lg-9 col-md-8 col-12 layout-main-column mb-3">
           <div class="form-card">
             <!-- Supplier Invoice Section -->
             <div class="form-section">
@@ -395,7 +366,7 @@
         </div>
 
         <!-- RIGHT COLUMN: Calculations & Actions -->
-        <div class="col-lg-3 col-md-4 col-12 form-sidebar-column">
+        <div class="col-lg-3 col-md-4 col-12 layout-sidebar-column">
           <div class="form-card sticky-summary-card">
             <!-- Calculations Section -->
             <div class="form-section mb-0">
@@ -448,7 +419,7 @@
             </div>
 
             <!-- Form Actions -->
-            <div class="form-sidebar-actions cart-sidebar-actions mt-3 pt-3 border-top">
+            <div class="sidebar-actions mt-3 pt-3 border-top">
               <!-- Submit is the solid primary button -->
               <button type="submit"
                       name="action"
@@ -495,7 +466,7 @@
 
     // Wait for DOM to be fully loaded
     $(document).ready(function() {
-      
+
       setupModal('id_category', 'Category', 'new_category', '#add_new_category', '{% url "inventory:category_create_ajax" %}');
       setupModal('id_cloth_type', 'Cloth Type', 'new_cloth_type', '#add_new_cloth_type', '{% url "inventory:cloth_create_ajax" %}');
       setupModal('id_uom', 'UOM', 'new_uom', '#add_new_uom', '{% url "inventory:uom_create_ajax" %}');
@@ -564,7 +535,7 @@
       const supplierInvoice = document.getElementById('{{ variant_form.supplier_invoice.id_for_label }}')
       const hsnCodeSelect = document.getElementById('id_hsn_code')
       const bubble = document.getElementById('gst-apply-bubble')
-      
+
       let gstApplied = false;
       let isProgrammaticChange = false;
 
@@ -583,11 +554,11 @@
         }
         return 5; // Default fallback
       }
-    
+
       function updateCalculations() {
         // Helper function to safely parse formatted numbers (e.g. "1,000.00")
         const parseNumber = (val) => parseFloat(val?.toString().replace(/,/g, '')) || 0;
-        
+
         const rawInputPrice = parseNumber(purchasePrice?.value);
         const selling = parseNumber(sellingPrice?.value);
         const qty = parseNumber(quantity?.value);
@@ -604,38 +575,38 @@
           purchaseBase = rawInputPrice / (1 + (gst / 100));
           gstAmount = effectivePurchasePrice - purchaseBase;
         }
-        
+
         // Calculate GST amount
         document.getElementById('gst-amount-display').textContent = `${formatCurrency(gstAmount)}`
-    
+
         // Calculate effective purchase price (with GST if applied)
         document.getElementById('purchase-with-gst-display').textContent = `${formatCurrency(effectivePurchasePrice)}`
-    
+
         // Calculate after discount (final selling price)
         const discountAmount = selling * (discount / 100)
         const afterDiscount = selling - discountAmount
         document.getElementById('after-discount').textContent = `${formatCurrency(afterDiscount)}`
-    
+
         // Calculate profit margin percentage - based on final selling price vs effective purchase price
         const profitMargin = afterDiscount - effectivePurchasePrice
         const profitMarginPercentage = effectivePurchasePrice > 0 ? (profitMargin / effectivePurchasePrice) * 100 : 0
         document.getElementById('profit-margin-percentage').textContent = `${profitMarginPercentage.toFixed(2)}%`
-    
+
         // Calculate total value (purchase price × quantity)
         const totalValue = effectivePurchasePrice * qty
         document.getElementById('total-value').textContent = `${formatCurrency(totalValue)}`
-    
+
         // Calculate final price (after discount)
         const finalPrice = afterDiscount
         document.getElementById('final-price').textContent = `${formatCurrency(finalPrice)}`
-        
+
         // Show/hide/update bubble
         updateGstBubble(rawInputPrice, gst);
       }
 
       function updateGstBubble(rawInputPrice, gst) {
         if (!bubble || !purchasePrice) return;
-        
+
         // If local purchase, purchase is 0, GST rate is 0, or GST is already applied, hide bubble
         if (isLocalPurchase() || rawInputPrice <= 0 || gst <= 0 || gstApplied) {
           bubble.classList.add('d-none');
@@ -655,17 +626,17 @@
 
           if (rawInputPrice > 0 && gst > 0 && purchasePrice) {
             const targetPrice = rawInputPrice + (rawInputPrice * (gst / 100));
-            
+
             gstApplied = true;
             isProgrammaticChange = true;
-            
+
             purchasePrice.value = targetPrice.toFixed(2);
-            
+
             // Auto update selling price to 2x the new purchase price
             if (sellingPrice) {
               sellingPrice.value = (targetPrice * 2).toFixed(2);
             }
-            
+
             isProgrammaticChange = false;
             updateCalculations();
           }
@@ -677,14 +648,14 @@
           gstApplied = false;
           const parseNumber = (val) => parseFloat(val?.toString().replace(/,/g, '')) || 0;
           const purchase = parseNumber(purchasePrice?.value);
-          
+
           if (purchase > 0 && sellingPrice) {
             sellingPrice.value = (purchase * 2).toFixed(2);
           }
         }
         updateCalculations();
       }
-    
+
       // Add event listeners
       if (purchasePrice) {
         purchasePrice.addEventListener('input', handlePurchaseOrInvoiceChange);
@@ -714,7 +685,7 @@
           input.addEventListener('input', updateCalculations)
         }
       })
-      
+
       // Clean inputs on form submission
       const form = document.querySelector('form[data-prevent-double-submit]');
       if (form) {
@@ -726,7 +697,7 @@
           });
         });
       }
-    
+
       // Initial calculation
       updateCalculations()
     })

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% block style_sections %}css-dashboard-charts{% endblock style_sections %}
 {% load static %}
 {% load custom_filters %}
 {% block title %}
     Inventory Dashboard
 {% endblock title %}
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'css/dashboard-charts.css' %}">
+
 {% endblock extra_css %}
 {% block content %}
     <!-- Page Header -->

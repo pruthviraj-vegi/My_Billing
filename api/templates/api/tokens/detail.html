@@ -97,20 +97,20 @@
             </div>
             <div class="summary-content-compact">
                 <h4>Request Summary</h4>
-                <div class="summary-stats-compact">
-                    <div class="stat-item-compact">
+                <div class="summary-stats-grid is-compact">
+                    <div class="stat-item">
                         <span class="stat-number-compact counting-number"
                               id="request_count"
                               data-count="{{ total_requests|default:0 }}">0</span>
                         <span class="stat-label-compact">Total</span>
                     </div>
-                    <div class="stat-item-compact">
+                    <div class="stat-item">
                         <span class="stat-number-compact counting-number"
                               id="request_success"
                               data-count="{{ success_rate|default:0 }}">0</span>
                         <span class="stat-label-compact">Success %</span>
                     </div>
-                    <div class="stat-item-compact">
+                    <div class="stat-item">
                         <span class="stat-number-compact counting-number"
                               id="request_avg_ms"
                               data-count="{{ avg_response_ms|default:0 }}">0</span>
@@ -126,20 +126,20 @@
             </div>
             <div class="summary-content-compact">
                 <h4>Error Breakdown</h4>
-                <div class="summary-stats-compact">
-                    <div class="stat-item-compact">
+                <div class="summary-stats-grid is-compact">
+                    <div class="stat-item">
                         <span class="stat-number-compact counting-number"
                               id="error_rate"
                               data-count="{{ error_rate|default:0 }}">0</span>
                         <span class="stat-label-compact">Error %</span>
                     </div>
-                    <div class="stat-item-compact">
+                    <div class="stat-item">
                         <span class="stat-number-compact counting-number"
                               id="success_rate"
                               data-count="{{ success_rate|default:0 }}">0</span>
                         <span class="stat-label-compact">Success %</span>
                     </div>
-                    <div class="stat-item-compact">
+                    <div class="stat-item">
                         <span class="stat-number-compact counting-number"
                               id="total_req"
                               data-count="{{ total_requests|default:0 }}">0</span>

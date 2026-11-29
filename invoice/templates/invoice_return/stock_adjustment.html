@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block style_sections %}css-invoice-return-stock-adjustment{% endblock style_sections %}
 {% load static %}
 {% load custom_filters %}
 {% block title %}
@@ -146,7 +147,7 @@
 
         <!-- RIGHT COLUMN: Return Details & Summary Sidebar (col-lg-3 col-md-3 col-12) -->
         <div class="col-lg-3 col-md-3 col-12 ps-lg-1">
-            
+
             <!-- Return Invoice Details Card -->
             <div class="form-card mb-3">
                 <h5 class="section-title mb-3">
@@ -177,7 +178,7 @@
                 <h5 class="section-title mb-3">
                     <i class="fas fa-chart-pie text-warning"></i> Return Summary
                 </h5>
-                
+
                 <div class="d-flex justify-content-between align-items-center mb-2 pb-2" style="border-bottom: 1px solid var(--border-color);">
                     <span class="text-secondary small">Total Items</span>
                     <span class="fw-bold" style="color: var(--text-primary); font-size: 1.05rem;" id="totalItems">{{ return_items|length }}</span>
@@ -205,7 +206,7 @@
 {% block extra_js %}
     <script>
 document.addEventListener('DOMContentLoaded', function() {
-    
+
     const updateItemBtn = document.querySelectorAll('.btn-update');
     const quantityInputs = document.querySelectorAll('.quantity-input');
     const conditionSelects = document.querySelectorAll('.condition-select');
@@ -214,12 +215,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const resetAllBtn = document.getElementById('resetAllBtn');
     const saveChangesBtn = document.getElementById('saveChangesBtn');
     const submitReturnBtn = document.getElementById('submitReturnBtn');
-    
+
     // Track original values to detect changes
     const originalValues = new Map();
-    
-    
-    
+
+
+
     // Store original values for each item
     function storeOriginalValues() {
         document.querySelectorAll('tr[data-item-id]').forEach(row => {
@@ -227,7 +228,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const quantityInput = row.querySelector('.quantity-input');
             const conditionSelect = row.querySelector('.condition-select');
             const reasonSelect = row.querySelector('.reason-select');
-            
+
             if (itemId && quantityInput && conditionSelect && reasonSelect) {
                 originalValues.set(itemId, {
                     quantity: quantityInput.value,
@@ -237,28 +238,28 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
-    
+
     // Check if item has changes
     function hasItemChanged(itemId) {
         const original = originalValues.get(itemId);
         if (!original) return false;
-        
+
         const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
         if (!row) return false;
-        
+
         const quantityInput = row.querySelector('.quantity-input');
         const conditionSelect = row.querySelector('.condition-select');
         const reasonSelect = row.querySelector('.reason-select');
-        
+
         if (!quantityInput || !conditionSelect || !reasonSelect) return false;
-        
+
         return (
             quantityInput.value !== original.quantity ||
             conditionSelect.value !== original.condition ||
             reasonSelect.value !== original.reason
         );
     }
-    
+
     // Get all changed items
     function getChangedItems() {
         const changedItems = [];
@@ -523,10 +524,10 @@ document.addEventListener('DOMContentLoaded', function() {
     async function submitReturn() {
         // Check if there are any changes that need to be saved first
         const changedItems = getChangedItems();
-        
+
         if (changedItems.length > 0) {
             showMessage(`Saving ${changedItems.length} pending changes before submission...`, 'info');
-            
+
             // Save all changes first
             try {
                 await updateAllItems();
@@ -536,35 +537,35 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
         }
-        
+
         // Check if there are any items to return
         const itemsToReturn = document.querySelectorAll('.quantity-input');
         let hasItemsToReturn = false;
-        
+
         itemsToReturn.forEach(input => {
             if (parseFloat(input.value) > 0) {
                 hasItemsToReturn = true;
             }
         });
-        
+
         if (!hasItemsToReturn) {
             showMessage('Please select at least one item to return before submitting.', 'error');
             return;
         }
-        
+
         // Confirm submission
         if (!confirm('Are you sure you want to submit this return? This action cannot be undone.')) {
             return;
         }
-        
+
         // Disable submit button and show loading
         submitReturnBtn.disabled = true;
         submitReturnBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
-        
+
         try {
             // Use the return invoice ID from template context
             const returnId = {{ return_invoice.id }};
-            
+
             const response = await fetch(`/invoice/returns/submit/${returnId}/`, {
                 method: 'POST',
                 headers: {
@@ -572,9 +573,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     'Content-Type': 'application/json',
                 }
             });
-            
+
             const data = await response.json();
-            
+
             if (data.success) {
                 showMessage('Return submitted successfully!', 'success');
                 // Redirect to return home after a short delay
@@ -612,7 +613,7 @@ document.addEventListener('DOMContentLoaded', function() {
         toast.className = `toast toast-${type}`;
         toast.textContent = message;
         document.body.appendChild(toast);
-        
+
         setTimeout(() => {
             toast.remove();
         }, 3000);
@@ -662,125 +663,5 @@ document.addEventListener('DOMContentLoaded', function() {
     updateItemsToReturnCount();
 });
     </script>
-    <style>
-.info-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 1rem;
-    text-align: center;
-}
 
-.info-label {
-    font-size: 0.875rem;
-    color: var(--text-secondary);
-    margin-bottom: 0.5rem;
-}
-
-.info-value {
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.summary-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 1.5rem;
-    text-align: center;
-    margin-bottom: 1rem;
-}
-
-.summary-label {
-    font-size: 0.875rem;
-    color: var(--text-secondary);
-    margin-bottom: 0.5rem;
-}
-
-.summary-value {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: var(--primary);
-}
-
-.product-info {
-    max-width: 200px;
-}
-
-.product-name {
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 0.25rem;
-}
-
-.product-variant {
-    font-size: 0.875rem;
-    color: var(--text-secondary);
-    margin-bottom: 0.25rem;
-}
-
-.product-barcode {
-    font-size: 0.75rem;
-    color: var(--text-secondary);
-    font-family: monospace;
-}
-
-.quantity-input-group {
-    max-width: 100px;
-}
-
-.quantity-input {
-    text-align: center;
-    padding: 0.5rem;
-}
-
-.price-display, .amount-display {
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.toast {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    padding: 1rem 1.5rem;
-    border-radius: 8px;
-    color: white;
-    font-weight: 500;
-    z-index: 1000;
-    animation: slideIn 0.3s ease-out;
-}
-
-.toast-success {
-    background: var(--success);
-}
-
-.toast-error {
-    background: var(--danger);
-}
-
-.toast-info {
-    background: var(--info);
-}
-
-@keyframes slideIn {
-    from {
-        transform: translateX(100%);
-        opacity: 0;
-    }
-    to {
-        transform: translateX(0);
-        opacity: 1;
-    }
-}
-.row-updated-success {
-    background-color: rgba(25, 135, 84, 0.15) !important;
-    transition: background-color 0.3s ease;
-}
-.row-updated-error {
-    background-color: rgba(220, 53, 69, 0.15) !important;
-    transition: background-color 0.3s ease;
-}
-    </style>
 {% endblock extra_js %}

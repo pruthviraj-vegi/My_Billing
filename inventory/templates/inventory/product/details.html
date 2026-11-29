@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% block style_sections %}css-dashboard-charts{% endblock style_sections %}
 {% load static %}
 {% load custom_filters %}
 {% block title %}
     {{ product.display_name }} - Product Details
 {% endblock title %}
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'css/dashboard-charts.css' %}">
+
 {% endblock extra_css %}
 {% block content %}
     <!-- Page Header -->
@@ -34,9 +35,9 @@
         <span class="breadcrumb-active">{{ product.display_name }}</span>
     </nav>
     <!-- Main Layout -->
-    <div class="col d-flex flex-row detail-layout two-column-layout">
+    <div class="col d-flex flex-row two-column-layout sidebar-first">
         <!-- Left Column - Product Details and Summary -->
-        <div class="col-md-3 d-flex flex-column gap-2 details-sidebar-column layout-sidebar-column">
+        <div class="col-md-3 d-flex flex-column gap-2 layout-sidebar-column">
             <!-- Product Details Column -->
             <div class="sidebar-card">
                 <div class="sidebar-card-header">

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block style_sections %}css-inventory-variant-update{% endblock style_sections %}
 {% load static %}
 {% block title %}
   {{ title }} - Stock Management
@@ -162,26 +163,26 @@
     const purchasePrice = parseFloat(document.getElementById('{{ form.purchase_price.id_for_label }}').value) || 0;
     const sellingPrice = parseFloat(document.getElementById('{{ form.mrp.id_for_label }}').value) || 0;
     const discountPercentage = parseFloat(document.getElementById('{{ form.discount_percentage.id_for_label }}').value) || 0;
-    
+
     // Calculate gross margin (consistent with Python model property)
     let profitMargin = 0;
     if (sellingPrice > 0) {
       profitMargin = ((sellingPrice - purchasePrice) / sellingPrice) * 100;
     }
-    
+
     // Calculate final price with discount
     let finalPrice = sellingPrice;
     if (discountPercentage > 0) {
       finalPrice = sellingPrice * (1 - discountPercentage / 100);
     }
-    
+
     // Update display
     const profitMarginElement = document.getElementById('profit-margin');
     const finalPriceElement = document.getElementById('final-price');
-    
+
     profitMarginElement.textContent = profitMargin.toFixed(1) + '%';
     profitMarginElement.className = profitMargin > 0 ? 'text-success' : 'text-danger';
-    
+
     finalPriceElement.textContent = finalPrice.toFixed(2);
   }
 
@@ -194,7 +195,7 @@
   document.getElementById('{{ form.purchase_price.id_for_label }}').addEventListener('input', function() {
     const purchasePrice = parseFloat(this.value) || 0;
     const sellingPriceField = document.getElementById('{{ form.mrp.id_for_label }}');
-    
+
     if (purchasePrice > 0 && !sellingPriceField.value) {
       const suggestedSellingPrice = purchasePrice * 1.3; // 30% markup
       sellingPriceField.value = suggestedSellingPrice.toFixed(2);
@@ -206,7 +207,7 @@
   document.querySelector('form').addEventListener('submit', function(e) {
     const purchasePrice = parseFloat(document.getElementById('{{ form.purchase_price.id_for_label }}').value) || 0;
     const sellingPrice = parseFloat(document.getElementById('{{ form.mrp.id_for_label }}').value) || 0;
-    
+
     if (sellingPrice > 0 && sellingPrice <= purchasePrice) {
       if (!confirm('Selling price is at or below purchase price. Continue anyway?')) {
         e.preventDefault();
@@ -218,61 +219,5 @@
   // Initialize calculations on page load
   updatePriceCalculations();
   </script>
-  <style>
-  .variant-summary {
-    background-color: var(--bg-surface-hover);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 1.5rem;
-    margin-bottom: 2rem;
-  }
-  
-  .summary-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1rem;
-  }
-  
-  .summary-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.75rem;
-    background-color: var(--bg-surface);
-    border-radius: 4px;
-  }
-  
-  .summary-item strong {
-    color: var(--text-secondary);
-  }
-  
-  .price-summary {
-    background-color: var(--bg-surface-hover);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 1rem;
-    margin-top: 1rem;
-    display: flex;
-    justify-content: space-around;
-    gap: 2rem;
-  }
-  
-  .price-summary .summary-item {
-    background: none;
-    padding: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.25rem;
-  }
-  
-  .price-summary .summary-item strong {
-    font-size: 0.875rem;
-    color: var(--text-secondary);
-  }
-  
-  .price-summary .summary-item span {
-    font-size: 1.125rem;
-    font-weight: 600;
-  }
-  </style>
+
 {% endblock extra_js %}

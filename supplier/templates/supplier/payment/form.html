@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block style_sections %}css-supplier-media{% endblock style_sections %}
 {% load static %}
 {% load custom_filters %}
 {% block title %}
@@ -6,149 +7,8 @@
 {% endblock title %}
 
 {% block extra_css %}
-<style>
-/* Media Upload Styles */
-.media-drop-zone {
-  border: 2px dashed var(--border-color, #cbd5e1);
-  border-radius: 8px;
-  padding: 24px;
-  text-align: center;
-  background-color: var(--bg-body, #f8fafc);
-  cursor: pointer;
-  transition: border-color 0.2s, background-color 0.2s;
-  margin-bottom: 20px;
-}
+<!-- Extracted supplier form styles -->
 
-.media-drop-zone:hover, .media-drop-zone.drag-over {
-  border-color: var(--primary, #3b82f6);
-  background-color: var(--primary-bg, #eff6ff);
-}
-
-.drop-zone-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.drop-zone-icon {
-  font-size: 32px;
-  color: var(--text-secondary, #64748b);
-}
-
-.drop-zone-text {
-  font-size: 14px;
-  color: var(--text-primary, #334155);
-  margin: 0;
-}
-
-.drop-zone-browse {
-  color: var(--primary, #3b82f6);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.drop-zone-hint {
-  font-size: 12px;
-  color: var(--text-secondary, #64748b);
-  margin: 0;
-}
-
-/* Media File Items */
-.media-file-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.media-file-item {
-  display: flex;
-  align-items: center;
-  padding: 12px;
-  background-color: var(--bg-surface, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 6px;
-  gap: 12px;
-}
-
-.media-file-icon {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  background-color: var(--bg-body, #f1f5f9);
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.media-thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.media-pdf-icon {
-  font-size: 24px;
-  color: var(--danger, #ef4444);
-}
-
-.media-file-info {
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.media-file-name {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary, #1e293b);
-  text-decoration: none;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.media-file-name:hover {
-  text-decoration: underline;
-}
-
-.media-file-date {
-  font-size: 11px;
-  color: var(--text-secondary, #64748b);
-}
-
-.media-delete-btn, .media-remove-btn {
-  background: none;
-  border: none;
-  color: var(--danger, #ef4444);
-  cursor: pointer;
-  padding: 8px;
-  border-radius: 4px;
-  transition: background-color 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.media-delete-btn:hover, .media-remove-btn:hover {
-  background-color: var(--danger-bg, #fee2e2);
-}
-
-.badge-pending {
-  background-color: var(--warning-bg, #fef3c7);
-  color: var(--warning, #d97706);
-  border: 1px solid var(--warning-border, #fde68a);
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-weight: 600;
-}
-</style>
 {% endblock extra_css %}
 {% block content %}
   <!-- Page Header -->
@@ -339,7 +199,7 @@
                 </div>
               {% endfor %}
             {% endif %}
-            
+
             {% if not payment or not media_files %}
               <p class="text-muted small" id="noAttachmentsMsg">No attachments selected.</p>
             {% endif %}
@@ -372,12 +232,12 @@
       const transactionIdField = document.getElementById('{{ form.transaction_id.id_for_label }}')
       const transactionIdLabel = transactionIdField ? document.querySelector(`label[for="{{ form.transaction_id.id_for_label }}"]`) : null
       const amountField = document.getElementById('{{ form.amount.id_for_label }}')
-    
+
       function toggleTransactionIdRequired() {
         const selectedMethod = methodSelect.value
         const formGroup = transactionIdField ? transactionIdField.closest('.form-group') : null
         const helpText = formGroup ? formGroup.querySelector('.form-help-text') : null
-        
+
         if (selectedMethod === 'BANK_TRANSFER' || selectedMethod === 'UPI') {
           if (transactionIdField) transactionIdField.required = true
           if (transactionIdLabel && !transactionIdLabel.textContent.includes('*')) {
@@ -392,32 +252,32 @@
           if (helpText) helpText.style.display = 'none'
         }
       }
-    
+
       // Initial setup
       toggleTransactionIdRequired()
-    
+
       // Listen for changes
       methodSelect.addEventListener('change', toggleTransactionIdRequired)
-      
+
       // Handle amount field errors
       if (amountField) {
         amountField.focus()
         amountField.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        
+
         // Add pulsing animation to error message
         const errorMessage = document.querySelector('.amount-error-message')
         if (errorMessage) {
           errorMessage.style.animation = 'pulse 2s infinite'
         }
       }
-      
+
       // Clear error highlighting when user starts typing
       if (amountField) {
         amountField.addEventListener('input', function() {
           this.classList.remove('error-highlight')
         })
       }
-      
+
       // Handle suggestion clicks
       const suggestionBtns = document.querySelectorAll('.suggestion-btn')
       if (suggestionBtns.length > 0 && amountField) {
@@ -425,14 +285,14 @@
           btn.addEventListener('click', function() {
             amountField.value = this.getAttribute('data-amount')
             amountField.classList.remove('error-highlight')
-            
+
             // Optional: visual feedback on the button
             const originalText = this.innerHTML
             this.innerHTML = '<i class="fas fa-check"></i> Applied'
             setTimeout(() => {
               this.innerHTML = originalText
             }, 1000)
-            
+
             // Trigger input event to clear errors if needed
             amountField.dispatchEvent(new Event('input'))
           })
@@ -480,7 +340,7 @@
 
         const item = document.createElement('div')
         item.className = 'media-file-item'
-        
+
         if (isPending) {
           item.id = 'pending-item-' + index
           item.innerHTML = `
@@ -527,16 +387,16 @@
         const name = file.name
         const ext = name.includes('.') ? '.' + name.split('.').pop().toLowerCase() : ''
         const allowedExts = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.webp']
-        
+
         if (!allowedExts.includes(ext)) {
           return `Unsupported file type '${ext}'. Allowed types: PDF, JPEG, PNG, GIF, WebP.`
         }
-        
+
         const maxSize = 10 * 1024 * 1024 // 10 MB
         if (file.size > maxSize) {
           return `File too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Maximum allowed size is 10 MB.`
         }
-        
+
         return null
       }
 
@@ -628,7 +488,7 @@
           fileInput.value = ''
         }
       })
-      
+
       dropZone.addEventListener('click', (e) => {
         if (!e.target.closest('label') && !e.target.closest('input')) fileInput.click()
       })
@@ -639,15 +499,15 @@
 
         const idx = parseInt(btn.dataset.index)
         pendingFiles.splice(idx, 1)
-        
+
         mediaList.innerHTML = ''
         pendingFiles.forEach((f, i) => {
           renderFileItem(f, true, i)
         })
-        
+
         syncFileInput()
         updateCount()
-        
+
         if (pendingFiles.length === 0) {
           mediaList.innerHTML = '<p class="text-muted small" id="noAttachmentsMsg">No attachments selected.</p>'
         }

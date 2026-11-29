@@ -11,7 +11,7 @@
             <td class="mobile-hide">{{ variant.product.brand }}</td>
             <td>
                 <div>
-                    <div class="font-weight-bold text-primary">{{ variant.product.name }}</div>
+                    <div class="fw-bold text-primary">{{ variant.product.name }}</div>
                     <small class="text-muted">{{ variant.product.category.name|default:"-" }}</small>
                     <span class="mobile-inline text-muted"> · {{ variant.product.brand }}</span>
                     {% if variant.size %}<span class="badge badge-info mobile-inline">{{ variant.size.name }}</span>{% endif %}

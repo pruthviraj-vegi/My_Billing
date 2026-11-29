@@ -1,55 +1,12 @@
 {% extends "base.html" %}
+{% block style_sections %}css-inventory-supplier-invoice{% endblock style_sections %}
 {% load static %}
 {% load custom_filters %}
 {% block title %}
     Supplier Invoice Tracking
 {% endblock title %}
 {% block extra_css %}
-<style>
-.view-mode-toggle {
-    display: inline-flex;
-    background: var(--bg-body);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm, 6px);
-    padding: 2px;
-    gap: 3px;
-    height: 32px;
-    align-items: center;
-    box-sizing: border-box;
-}
 
-.view-toggle-btn {
-    background: none;
-    border: none;
-    border-radius: 4px;
-    padding: 0 0.65rem;
-    height: 26px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: all 0.15s ease;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    white-space: nowrap;
-}
-
-.view-toggle-btn:hover {
-    color: var(--text-primary);
-    background: var(--bg-surface-hover);
-}
-
-.view-toggle-btn.active {
-    background: var(--primary);
-    color: var(--text-on-primary, #ffffff);
-    box-shadow: var(--shadow-sm);
-}
-
-.view-toggle-btn i {
-    font-size: 0.75rem;
-}
-</style>
 {% endblock extra_css %}
 {% block content %}
     <div class="page-header">

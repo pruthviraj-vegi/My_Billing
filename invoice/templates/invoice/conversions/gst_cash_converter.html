@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block style_sections %}css-invoice-conversions-gst-cash-converter{% endblock style_sections %}
 {% load static %}
 {% load custom_filters %}
 {% block title %}
@@ -132,334 +133,20 @@
     </div>
 {% endblock content %}
 {% block extra_css %}
-    <style>
-/* Date Filter Styles - Matching Home Page Search */
-.search-filter-section {
-    margin-bottom: 1.5rem;
-}
 
-.date-separator {
-    color: var(--text-secondary);
-    font-weight: 500;
-    margin: 0 0.5rem;
-    display: flex;
-    align-items: center;
-}
-
-
-/* Responsive Design for Date Filter */
-@media (max-width: 768px) {
-    
-    
-    .date-separator {
-        margin: 0;
-    }
-    
-}
-
-/* Drag and Drop Styles */
-.drag-section {
-    min-height: 500px;
-    max-height: 600px;
-    border: 2px dashed var(--border-color);
-    border-radius: 0.5rem;
-    padding: 0.75rem;
-    transition: all 0.3s ease;
-    background: var(--bg-surface);
-    overflow-y: auto;
-}
-
-.drag-section.drag-over {
-    border-color: var(--primary);
-    background: rgba(37, 99, 235, 0.05);
-}
-
-.drag-item {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-color);
-    border-radius: 0.375rem;
-    padding: 0.75rem;
-    margin-bottom: 0.5rem;
-    cursor: move;
-    transition: all 0.2s ease;
-    position: relative;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.75rem;
-    align-items: center;
-}
-
-.drag-item:hover {
-    border-color: var(--primary);
-    box-shadow: var(--shadow-sm);
-    transform: translateY(-1px);
-}
-
-.drag-item.dragging {
-    opacity: 0.5;
-    transform: rotate(2deg);
-}
-
-.drag-item.moved {
-    border-color: var(--warning);
-    background: rgba(255, 193, 7, 0.1);
-}
-
-.drag-item.moved-back {
-    border-color: var(--success);
-    background: rgba(25, 135, 84, 0.1);
-}
-
-.drag-item.flash-animation {
-    animation: flashHighlight 1s ease-in-out;
-}
-
-@keyframes flashHighlight {
-    0% { 
-        background: rgba(255, 193, 7, 0.3);
-        transform: scale(1.02);
-    }
-    50% { 
-        background: rgba(255, 193, 7, 0.2);
-        transform: scale(1.01);
-    }
-    100% { 
-        background: rgba(255, 193, 7, 0.1);
-        transform: scale(1);
-    }
-}
-
-.item-info {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.5rem;
-    align-items: center;
-}
-
-.item-details {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-}
-
-.item-id {
-    font-weight: var(--heading-weight);
-    color: var(--text-primary);
-    font-size: 0.8rem;
-    line-height: 1.2;
-}
-
-.item-description {
-    color: var(--text-secondary);
-    font-size: 0.75rem;
-    line-height: 1.2;
-    margin: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 200px;
-}
-
-.item-date {
-    color: var(--text-secondary);
-    font-size: 0.7rem;
-    line-height: 1.2;
-    margin: 0;
-}
-
-.item-amount {
-    font-weight: 600;
-    color: var(--primary);
-    font-size: 0.9rem;
-    text-align: right;
-    white-space: nowrap;
-}
-
-.item-actions {
-    display: flex;
-    align-items: center;
-}
-
-.move-btn {
-    background: var(--secondary);
-    color: var(--text-on-primary);
-    border: none;
-    border-radius: 0.25rem;
-    padding: 0.375rem 0.5rem;
-    font-size: 0.7rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    min-width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.move-btn:hover {
-    background: var(--secondary-hover);
-    transform: scale(1.05);
-}
-
-.empty-section {
-    text-align: center;
-    color: var(--text-secondary);
-    padding: 2rem;
-    font-style: italic;
-}
-
-/* Modal Styles */
-.modal {
-    position: fixed;
-    z-index: 1000;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.modal-content {
-    background: var(--bg-surface);
-    border-radius: 0.5rem;
-    width: 90%;
-    max-width: 600px;
-    max-height: 80vh;
-    overflow: hidden;
-    box-shadow: var(--shadow-md);
-}
-
-.modal-header {
-    padding: 1rem;
-    border-bottom: 1px solid var(--border-color);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.modal-header h3 {
-    margin: 0;
-    color: var(--text-primary);
-}
-
-.close {
-    color: var(--text-secondary);
-    font-size: 1.5rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: color 0.2s ease;
-}
-
-.close:hover {
-    color: var(--text-primary);
-}
-
-.modal-body {
-    padding: 1rem;
-    max-height: 400px;
-    overflow-y: auto;
-}
-
-.modal-body pre {
-    background: var(--bg-body);
-    padding: 1rem;
-    border-radius: 0.25rem;
-    border: 1px solid var(--border-color);
-    font-size: 0.8rem;
-    color: var(--text-primary);
-    white-space: pre-wrap;
-    word-wrap: break-word;
-}
-
-.modal-footer {
-    padding: 1rem;
-    border-top: 1px solid var(--border-color);
-    display: flex;
-    gap: 0.5rem;
-    justify-content: flex-end;
-}
-
-/* Badge Styles */
-.badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    border-radius: 0.375rem;
-    margin-left: 0.5rem;
-}
-
-.badge-info {
-    background: rgba(37, 99, 235, 0.1);
-    color: var(--primary);
-    border: 1px solid rgba(37, 99, 235, 0.2);
-}
-
-/* Responsive Design */
-@media (max-width: 768px) {
-    .col-md-6 {
-        width: 100%;
-        margin-bottom: 1rem;
-    }
-    
-    .drag-item {
-        grid-template-columns: 1fr;
-        gap: 0.5rem;
-    }
-    
-    .item-info {
-        grid-template-columns: 1fr;
-        gap: 0.25rem;
-    }
-    
-    .item-amount {
-        text-align: left;
-        font-size: 0.85rem;
-    }
-    
-    .item-actions {
-        justify-content: flex-end;
-    }
-    
-    .drag-section {
-        min-height: 300px;
-        max-height: 400px;
-    }
-}
-
-@media (max-width: 480px) {
-    .drag-item {
-        padding: 0.5rem;
-    }
-    
-    .item-description {
-        max-width: 150px;
-    }
-    
-    .move-btn {
-        min-width: 28px;
-        height: 28px;
-        padding: 0.25rem;
-    }
-}
-    </style>
 {% endblock extra_css %}
 {% block extra_js %}
     <script>
 // Quick date range functions
 function setQuickDateRange(range) {
     if (!range) return; // Don't do anything if no option selected
-    
+
     const today = new Date();
     const startDateInput = document.querySelector('input[name="start_date"]');
     const endDateInput = document.querySelector('input[name="end_date"]');
-    
+
     let startDate, endDate;
-    
+
     switch(range) {
         case 'thisMonth':
             startDate = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -507,7 +194,7 @@ function setQuickDateRange(range) {
             }
             break;
     }
-    
+
     if (startDateInput && endDateInput) {
         startDateInput.value = formatDate(startDate);
         endDateInput.value = formatDate(endDate);
@@ -570,7 +257,7 @@ function init() {
         conversion: "none",
         moved: false
     }));
-    
+
     renderItems();
     updateTotals();
 }
@@ -581,15 +268,15 @@ function init() {
 function renderItems() {
     const gstSection = document.getElementById('gstSection');
     const cashSection = document.getElementById('cashSection');
-    
+
     // Clear sections
     gstSection.innerHTML = '';
     cashSection.innerHTML = '';
-    
+
     // Group items by current section and sort by invoice ID
     const gstItems = items.filter(item => item.current === 'gst').sort((a, b) => a.id - b.id);
     const cashItems = items.filter(item => item.current === 'cash').sort((a, b) => a.id - b.id);
-    
+
     // Render GST items
     if (gstItems.length === 0) {
         gstSection.innerHTML = '<div class="empty-section">No GST invoices</div>';
@@ -598,7 +285,7 @@ function renderItems() {
             gstSection.appendChild(createItemElement(item));
         });
     }
-    
+
     // Render Cash items
     if (cashItems.length === 0) {
         cashSection.innerHTML = '<div class="empty-section">No Cash invoices</div>';
@@ -623,12 +310,12 @@ function createItemElement(item) {
     div.setAttribute('data-conversion', item.conversion);
     div.setAttribute('data-moved', item.moved);
     div.setAttribute('tabindex', '0');
-    
+
     // Add moved class for visual highlighting
     if (item.moved) {
         div.classList.add('moved');
     }
-    
+
     div.innerHTML = `
         <div class="item-info">
             <div class="item-details">
@@ -644,14 +331,14 @@ function createItemElement(item) {
             </button>
         </div>
     `;
-    
+
     // Add drag event listeners
     div.addEventListener('dragstart', handleDragStart);
     div.addEventListener('dragend', handleDragEnd);
-    
+
     // Add keyboard accessibility
     div.addEventListener('keydown', handleKeyDown);
-    
+
     return div;
 }
 
@@ -686,10 +373,10 @@ function allowDrop(e) {
 function drop(e) {
     e.preventDefault();
     e.currentTarget.classList.remove('drag-over');
-    
+
     const itemId = parseInt(e.dataTransfer.getData('text/plain'));
     const targetSection = e.currentTarget.id === 'gstSection' ? 'gst' : 'cash';
-    
+
     moveItem(itemId, targetSection);
 }
 
@@ -699,10 +386,10 @@ function drop(e) {
 function moveItem(itemId, targetSection) {
     const item = items.find(i => i.id === itemId);
     if (!item) return;
-    
+
     const previousSection = item.current;
     item.current = targetSection;
-    
+
     // Update conversion status
     if (item.current !== item.original) {
         item.conversion = `${item.original}-to-${item.current}`;
@@ -711,18 +398,18 @@ function moveItem(itemId, targetSection) {
         item.conversion = "none";
         item.moved = false;
     }
-    
+
     // Re-render and update totals
     renderItems();
     updateTotals();
-    
+
     // Flash animation for moved items
     setTimeout(() => {
         const element = document.querySelector(`[data-id="${itemId}"]`);
         if (element) {
             // Add flash animation class
             element.classList.add('flash-animation');
-            
+
             // Remove flash animation class after animation, but keep moved class if item is still moved
             setTimeout(() => {
                 element.classList.remove('flash-animation');
@@ -743,7 +430,7 @@ function moveItem(itemId, targetSection) {
 function toggleItem(itemId) {
     const item = items.find(i => i.id === itemId);
     if (!item) return;
-    
+
     const targetSection = item.current === 'gst' ? 'cash' : 'gst';
     moveItem(itemId, targetSection);
 }
@@ -766,11 +453,11 @@ function updateTotals() {
     const gstTotal = items
         .filter(item => item.current === 'gst')
         .reduce((sum, item) => sum + item.amount, 0);
-    
+
     const cashTotal = items
         .filter(item => item.current === 'cash')
         .reduce((sum, item) => sum + item.amount, 0);
-    
+
     document.getElementById('gstTotal').textContent = `${gstTotal.toLocaleString()}`;
     document.getElementById('cashTotal').textContent = `${cashTotal.toLocaleString()}`;
 }
@@ -780,7 +467,7 @@ function updateTotals() {
  */
 function exportChanges() {
     const movedItems = items.filter(item => item.moved);
-    
+
     const exportData = movedItems.map(item => ({
         id: item.id,
         originalSection: item.original,
@@ -789,7 +476,7 @@ function exportChanges() {
         conversionDirection: item.conversion,
         convertedValue: null // Backend will handle conversion
     }));
-    
+
     // Display in modal
     document.getElementById('exportData').textContent = JSON.stringify(exportData, null, 2);
     document.getElementById('exportModal').style.display = 'flex';
@@ -819,12 +506,12 @@ function copyToClipboard() {
  */
 function submitConversions() {
     const movedItems = items.filter(item => item.moved);
-    
+
     if (movedItems.length === 0) {
         alert('No conversions to submit. Please move some invoices between sections first.');
         return;
     }
-    
+
     // Prepare conversion data
     const conversionData = {
         conversions: movedItems.map(item => ({
@@ -846,13 +533,13 @@ function submitConversions() {
             cashTotal: items.filter(item => item.current === 'cash').reduce((sum, item) => sum + item.amount, 0)
         }
     };
-    
+
     // Show loading state
     const submitBtn = document.getElementById('submitBtn');
     const originalText = submitBtn.innerHTML;
     submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
     submitBtn.disabled = true;
-    
+
     // Send to backend
     fetch('{% url "invoice:submit_conversions" %}', {
         method: 'POST',

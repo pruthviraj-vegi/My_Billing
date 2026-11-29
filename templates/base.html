@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="{% block style_sections %}{% endblock style_sections %}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -19,57 +19,7 @@
     <link rel="shortcut icon"
           type="image/ico"
           href="{% static 'images/favicon.ico' %}" />
-    <!-- Local Offline Fonts (Inter & Plus Jakarta Sans) -->
-    <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
-    <!-- Critical CSS (load synchronously) -->
-    <link rel="stylesheet"
-          href="{% static 'assets/plugins/bootstrap/css/bootstrap.min.css' %}" />
-    <link rel="stylesheet" href="{% static 'css/base.css' %}">
-    <link rel="stylesheet" href="{% static 'css/desktop.css' %}">
-    <link rel="stylesheet" href="{% static 'css/mobile.css' %}">
-    <!-- Sidebar Layout CSS — Mobile-first sidebar navigation -->
-    <link rel="stylesheet" href="{% static 'css/sidebar-layout.css' %}" />
-    <!-- Custom Page & Component Styles -->
-    <link rel="stylesheet" href="{% static 'styles/custom.css' %}" />
-    <!-- Select2 CSS - Load early for forms (local) -->
-    <link rel="stylesheet"
-          href="{% static 'assets/plugins/select2/css/select2.min.css' %}" />
-    <link rel="stylesheet"
-          href="{% static 'assets/plugins/select2/css/selectTheme.css' %}" />
-    <!-- Datelite DatePicker CSS -->
-    <link rel="stylesheet" href="{% static 'assets/plugins/datelite.css' %}" />
-    <!-- Animated Date & Time Picker CSS -->
-    <link rel="stylesheet" href="{% static 'css/animated-datepicker.css' %}" />
-    <!-- Reusable Filter Drawer & Advanced Filter Components CSS -->
-    <link rel="stylesheet" href="{% static 'css/filter-drawer.css' %}" />
-    <!-- Non-critical CSS (load with JavaScript) -->
-    <script>
-      // Load non-critical CSS asynchronously
-      function loadCSS(href) {
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = href;
-        link.media = 'all';
-        document.head.appendChild(link);
-      }
-      
-      // Load CSS after page load (ensure local Font Awesome loaded if not already)
-      window.addEventListener('load', function() {
-        const hasFA = !!document.querySelector('link[href*="fontawesom.min.css"]');
-        if (!hasFA) {
-          loadCSS('{% static "assets/plugins/fontawesome/css/fontawesom.min.css" %}');
-        }
-      });
-    </script>
-    <!-- Fallback for critical icons -->
-    <style>
-      html { font-size: 16px; }
-      /* Minimal icon fallbacks */
-      .fas, .far, .fab { 
-        font-family: 'Font Awesome 5 Free', 'Font Awesome 5 Brands', sans-serif; 
-        font-weight: 900;
-      }
-    </style>
+    <link rel="stylesheet" href="{% static 'css/shared.css' %}">
     <script>
       // Prevent FOUC for theme
       (function() {
@@ -77,6 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
       })();
     </script>
+    <link rel="stylesheet" href="{% static 'css/pages.css' %}">
     {% block extra_css %}
     {% endblock extra_css %}
   </head>

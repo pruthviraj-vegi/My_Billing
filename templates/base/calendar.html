@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% block style_sections %}css-dashboard-charts css-calendar{% endblock style_sections %}
 {% load static %}
 
 {% block title %}Calendar — Billing System{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'assets/plugins/fontawesome/css/fontawesom.min.css' %}" />
-<link rel="stylesheet" href="{% static 'css/dashboard-charts.css' %}" />
-<link rel="stylesheet" href="{% static 'css/calendar.css' %}" />
+
+
+
 {% endblock extra_css %}
 
 {% block content %}

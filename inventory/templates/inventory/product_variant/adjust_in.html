@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block style_sections %}css-inventory-product-variant-adjust-in{% endblock style_sections %}
 {% load static %}
 {% block title %}
   {{ title }} - Stock Management
@@ -204,7 +205,7 @@
       const variantInfo = document.getElementById('variant-info')
       const newPurchasePriceField = document.getElementById('{{ form.new_purchase_price.id_for_label }}')
       const newSellingPriceField = document.getElementById('{{ form.new_mrp.id_for_label }}')
-      
+
       // Show/hide price update fields based on checkbox
       if (updatePricesCheckbox) {
         updatePricesCheckbox.addEventListener('change', function () {
@@ -217,19 +218,19 @@
           }
         })
       }
-      
+
       // Show variant info when variant is selected
       if (variantSelect) {
         variantSelect.addEventListener('change', function () {
           const selectedOption = this.options[this.selectedIndex]
-          
+
           if (selectedOption && selectedOption.value) {
             // You can add AJAX call here to fetch variant details
             // For now, we'll show the info section
             if (variantInfo) {
               variantInfo.style.display = 'block'
             }
-            
+
             // Focus on quantity field
             const quantityField = document.getElementById('{{ form.quantity.id_for_label }}')
             if (quantityField) {
@@ -242,19 +243,19 @@
           }
         })
       }
-      
+
       // Auto-populate new selling price based on new purchase price
       if (newPurchasePriceField && newSellingPriceField) {
         newPurchasePriceField.addEventListener('input', function () {
           const newPurchasePrice = parseFloat(this.value) || 0
-          
+
           if (newPurchasePrice > 0 && !newSellingPriceField.value) {
             const suggestedSellingPrice = newPurchasePrice * 1.3 // 30% markup
             newSellingPriceField.value = suggestedSellingPrice.toFixed(2)
           }
         })
       }
-      
+
       // Form validation
       const form = document.querySelector('form')
       if (form) {
@@ -262,7 +263,7 @@
           if (updatePricesCheckbox && updatePricesCheckbox.checked) {
             const newPurchasePrice = parseFloat(newPurchasePriceField ? newPurchasePriceField.value : 0) || 0
             const newSellingPrice = parseFloat(newSellingPriceField ? newSellingPriceField.value : 0) || 0
-            
+
             if (newSellingPrice > 0 && newSellingPrice <= newPurchasePrice) {
               e.preventDefault()
               alert('New selling price must be greater than new purchase price.')
@@ -273,43 +274,5 @@
       }
     })
   </script>
-  <style>
-    .variant-info {
-      background-color: var(--bg-surface-hover);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      padding: 1rem;
-      margin-top: 1rem;
-    }
-    
-    .info-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 1rem;
-    }
-    
-    .info-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0.5rem;
-      background-color: var(--bg-surface);
-      border-radius: 4px;
-    }
-    
-    .info-item strong {
-      color: var(--text-secondary);
-    }
-    
-    .checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      cursor: pointer;
-    }
-    
-    .form-checkbox {
-      margin: 0;
-    }
-  </style>
+
 {% endblock extra_js %}

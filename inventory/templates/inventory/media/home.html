@@ -1,11 +1,12 @@
 {% extends 'base.html' %}
+{% block style_sections %}css-media-gallery{% endblock style_sections %}
 {% load static %}
 {% load custom_filters %}
 
 {% block title %}Media Gallery - Billing System{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/media-gallery.css' %}">
+
 {% endblock %}
 
 {% block content %}

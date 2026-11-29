@@ -121,9 +121,7 @@
                                 {% endif %}
                             </td>
                             <td>
-                                <div>
-                                    <div class="fw-bold text-primary">{{ variant.full_name }}</div>
-                                </div>
+                                <div class="fw-bold text-primary">{{ variant.full_name }}</div>
                             </td>
                             <td>
                                 <span class="fw-bold {% if variant.quantity == 0 %}text-danger{% elif variant.quantity < variant.critical_threshold %}text-warning{% else %}text-info{% endif %}">

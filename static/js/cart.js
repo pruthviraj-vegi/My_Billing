@@ -737,8 +737,7 @@ class CartManager {
 
             const priceInput = row.querySelector('.price-input');
             if (priceInput) {
-                const numericPrice = parseFloat(targetPrice) || 0;
-                priceInput.value = numericPrice;
+                priceInput.value = targetPrice;
 
                 // Hide floating wrapper if present
                 const bubble = bubbleChip.closest('.price-suggestions-wrapper');
@@ -1034,7 +1033,7 @@ class CartManager {
             </td>
             <td>
                 <div>
-                    <span class="font-weight-bold">${safeBrand}</span>
+                    <span class="fw-bold">${safeBrand}</span>
                     <span class="mobile-inline text-muted small"> · ${safeVariantName}</span>
                 </div>
             </td>
@@ -1179,11 +1178,8 @@ class CartManager {
             this.dom.totalAmount.textContent = this.format(roundedActual);
         }
 
-        const advancePaymentEl = document.getElementById('advancePayment');
-        const advance = advancePaymentEl ? parseFloat(advancePaymentEl.dataset.advance || '0') || 0 : 0;
-
         const discount = Math.max(0, roundedSelling - roundedActual);
-        const netAmount = Math.max(0, roundedActual - advance);
+        const netAmount = roundedActual;
 
         if (typeof updateCount === 'function') {
             updateCount('totalItems', roundedQty);
