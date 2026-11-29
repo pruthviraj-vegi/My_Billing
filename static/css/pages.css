@@ -2295,20 +2295,6 @@
     margin-inline: 0.15rem;
 }
 
-:where(.css-media-gallery) .gallery-sort-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    flex-shrink: 0;
-}
-
-:where(.css-media-gallery) .gallery-sort-label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    white-space: nowrap;
-}
-
 /* ── Gallery Layout Grids ── */
 :where(.css-media-gallery) .gallery-grid {
     display: grid;
@@ -2487,8 +2473,8 @@
 :where(.css-media-gallery) .gallery-img-fallback.studio-fallback {
     width: 100%;
     height: 100%;
-    min-height: 260px;
-    border-radius: var(--radius-md, 0.5rem);
+    min-height: 0;
+    border-radius: 0;
 }
 
 /* ── Floating Top Overlay (Discount Badge + Hover Actions) ── */
@@ -2792,15 +2778,19 @@
    STUDIO LIGHTBOX NATIVE <dialog> MODAL
    ============================================================ */
 :where(.css-media-gallery) dialog.studio-dialog {
-    margin: auto;
+    position: fixed;
+    inset: 5dvh max(3vw, calc(50vw - 470px));
+    margin: 0;
     padding: 0;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-xl, 1rem);
     background: var(--bg-surface);
     color: var(--text-primary);
-    max-width: min(940px, 94dvw);
-    width: 100%;
-    max-height: 90dvh;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    transform: none;
     overflow: hidden;
     box-shadow: var(--shadow-md), 0 24px 48px -12px rgba(0, 0, 0, 0.32);
 }
@@ -2856,14 +2846,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 1.5rem 3.25rem;
+    padding: 0;
 }
 
 :where(.css-media-gallery) .studio-main-img {
+    width: 100%;
+    height: 100%;
     max-width: 100%;
-    max-height: 76dvh;
-    object-fit: contain;
-    border-radius: var(--radius-md, 0.5rem);
+    max-height: 100%;
+    object-fit: cover;
+    border-radius: 0;
     transition: transform 0.15s ease-out;
 }
 
@@ -2978,7 +2970,7 @@
 }
 
 :where(.css-media-gallery) .studio-brand-eyebrow {
-    font-size: 0.72rem;
+    font-size: 0.65rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -2986,8 +2978,8 @@
 }
 
 :where(.css-media-gallery) .studio-product-title {
-    font-size: 1.35rem;
-    font-weight: 800;
+    font-size: 1.05rem;
+    font-weight: 700;
     color: var(--text-primary);
     line-height: 1.25;
     margin: 0;
@@ -3006,11 +2998,11 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.25rem 0.65rem;
+    padding: 0.22rem 0.55rem;
     background: var(--bg-surface-hover);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md, 0.5rem);
-    font-size: 0.75rem;
+    font-size: 0.68rem;
     font-family: var(--font-mono, monospace), monospace;
     color: var(--text-primary);
     cursor: pointer;
@@ -3026,9 +3018,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.25rem 0.65rem;
+    padding: 0.22rem 0.55rem;
     border-radius: var(--radius-full, 9999px);
-    font-size: 0.72rem;
+    font-size: 0.65rem;
     font-weight: 600;
 }
 
@@ -3072,29 +3064,29 @@
 }
 
 :where(.css-media-gallery) .studio-selling-price {
-    font-size: 1.65rem;
-    font-weight: 800;
+    font-size: 1.25rem;
+    font-weight: 700;
     color: var(--text-primary);
     line-height: 1;
 }
 
 :where(.css-media-gallery) .studio-mrp-crossed {
-    font-size: 0.92rem;
+    font-size: 0.78rem;
     color: var(--text-secondary);
     text-decoration: line-through;
 }
 
 :where(.css-media-gallery) .studio-savings-badge {
-    font-size: 0.72rem;
+    font-size: 0.65rem;
     font-weight: 700;
-    padding: 0.18rem 0.55rem;
+    padding: 0.16rem 0.5rem;
     border-radius: var(--radius-full, 9999px);
     background: var(--success-bg);
     color: var(--success);
 }
 
 :where(.css-media-gallery) .studio-stock-line {
-    font-size: 0.8rem;
+    font-size: 0.72rem;
     color: var(--text-secondary);
 }
 
@@ -3115,7 +3107,7 @@
 }
 
 :where(.css-media-gallery) .studio-attributes-title {
-    font-size: 0.7rem;
+    font-size: 0.62rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -3145,7 +3137,7 @@
 }
 
 :where(.css-media-gallery) .flow-pill-label {
-    font-size: 0.65rem;
+    font-size: 0.6rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -3153,8 +3145,8 @@
 }
 
 :where(.css-media-gallery) .flow-pill-value {
-    font-size: 0.85rem;
-    font-weight: 700;
+    font-size: 0.76rem;
+    font-weight: 600;
     color: var(--text-primary);
 }
 
@@ -3173,12 +3165,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
-    padding: 0.55rem 1.1rem;
+    gap: 0.4rem;
+    padding: 0.45rem 0.9rem;
     border-radius: var(--radius-md, 0.5rem);
     background: var(--primary);
     color: var(--text-on-primary);
-    font-size: 0.84rem;
+    font-size: 0.76rem;
     font-weight: 600;
     text-decoration: none;
     flex: 1 1 auto;
@@ -3196,13 +3188,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.4rem;
-    padding: 0.55rem 1rem;
+    gap: 0.35rem;
+    padding: 0.45rem 0.85rem;
     border-radius: var(--radius-md, 0.5rem);
     background: var(--bg-surface-hover);
     border: 1px solid var(--border-color);
     color: var(--text-primary);
-    font-size: 0.84rem;
+    font-size: 0.76rem;
     font-weight: 500;
     text-decoration: none;
     transition: border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
@@ -3222,38 +3214,110 @@
         gap: 0.5rem;
     }
 
-    :where(.css-media-gallery) .gallery-sort-wrap {
-        justify-content: space-between;
+    :where(.css-media-gallery) dialog.studio-dialog {
+        position: fixed;
+        top: 3dvh;
+        left: 3vw;
+        right: auto;
+        bottom: auto;
+        width: 94vw;
+        max-width: 94vw;
+        height: 94dvh;
+        max-height: 94dvh;
+        margin: 0;
+        transform: none;
+        border-radius: var(--radius-lg, 0.75rem);
     }
 
     :where(.css-media-gallery) dialog.studio-dialog[open] {
         flex-direction: column;
-        max-height: 92dvh;
     }
 
     :where(.css-media-gallery) .studio-image-canvas {
         width: 100%;
-        min-width: unset;
-        height: 250px;
+        min-width: 0;
+        height: clamp(180px, 34dvh, 280px);
+        flex-shrink: 0;
         border-right: none;
         border-bottom: 1px solid var(--border-color);
     }
 
+    :where(.css-media-gallery) .studio-zoom-hint {
+        display: none !important;
+    }
+
+    :where(.css-media-gallery) .studio-brand-eyebrow {
+        padding-right: 2.5rem;
+    }
+
+    :where(.css-media-gallery) .flow-pill-value {
+        overflow-wrap: anywhere;
+    }
+
     :where(.css-media-gallery) .studio-image-container {
-        padding: 0.75rem 2.75rem;
+        padding: 0;
+        height: 100%;
     }
 
     :where(.css-media-gallery) .studio-main-img {
-        max-height: 220px;
+        width: 100%;
+        height: 100%;
+        max-height: 100%;
+        max-width: 100%;
+        object-fit: cover;
+    }
+
+    :where(.css-media-gallery) .studio-close-btn {
+        position: absolute;
+        top: 0.65rem;
+        right: 0.65rem;
+        z-index: 10;
+        background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+        backdrop-filter: blur(6px);
+        box-shadow: var(--shadow-sm);
     }
 
     :where(.css-media-gallery) .studio-spec-sidebar {
-        padding: 1rem 1.15rem;
+        flex: 1 1 0;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 1rem;
+        gap: 0.75rem;
+    }
+
+    :where(.css-media-gallery) .studio-product-title {
+        font-size: 0.95rem;
+    }
+
+    :where(.css-media-gallery) .studio-selling-price {
+        font-size: 1.15rem;
+    }
+
+    :where(.css-media-gallery) .studio-pills-flow {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem;
+    }
+
+    :where(.css-media-gallery) .studio-flow-pill {
+        padding: 0.45rem 0.65rem;
     }
 
     :where(.css-media-gallery) .studio-footer-flow {
-        flex-direction: column-reverse;
+        flex-direction: row;
+        flex-wrap: wrap;
         align-items: stretch;
+        gap: 0.5rem;
+        padding-top: 0.75rem;
+    }
+
+    :where(.css-media-gallery) .studio-btn-secondary,
+    :where(.css-media-gallery) .studio-btn-primary {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0.45rem 0.6rem;
+        font-size: 0.74rem;
     }
 }
 
@@ -6362,6 +6426,7 @@
 :where(.css-inventory-product-variant-media-gallery) .media-lightbox {
    position: fixed;
    inset: 0;
+   overflow: hidden;
    background: radial-gradient(
       circle at center,
       color-mix(in srgb, var(--bg-body) 94%, #000) 0%,
@@ -6540,22 +6605,42 @@
       gap: 0.5rem;
       padding: 0.5rem;
    }
+   :where(.css-inventory-product-variant-media-gallery) .media-lightbox {
+      padding: 0.5rem;
+   }
+   :where(.css-inventory-product-variant-media-gallery) .media-lightbox-close {
+      top: 0.75rem;
+      right: 0.75rem;
+   }
    :where(.css-inventory-product-variant-media-gallery) .media-lightbox-content {
-      height: 76vh;
-      max-height: 76vh;
+      height: 74dvh;
+      max-height: 74dvh;
    }
    :where(.css-inventory-product-variant-media-gallery) .media-lightbox-slide img,
    :where(.css-inventory-product-variant-media-gallery) .media-lightbox-slide video {
-      max-width: 68vw;
-      max-height: 64vh;
+      max-width: 72vw;
+      max-height: 62dvh;
    }
    :where(.css-inventory-product-variant-media-gallery) .media-lightbox-slide.is-prev {
-      transform: translateX(-72%) translateZ(-90px) rotateY(18deg) scale(0.58);
-      opacity: 0.6;
+      transform: translateX(-62%) translateZ(-80px) rotateY(16deg) scale(0.52);
+      opacity: 0.55;
    }
    :where(.css-inventory-product-variant-media-gallery) .media-lightbox-slide.is-next {
-      transform: translateX(72%) translateZ(-90px) rotateY(-18deg) scale(0.58);
-      opacity: 0.6;
+      transform: translateX(62%) translateZ(-80px) rotateY(-16deg) scale(0.52);
+      opacity: 0.55;
+   }
+   :where(.css-inventory-product-variant-media-gallery) .media-lightbox-counter {
+      bottom: 0.85rem;
+      left: 0.75rem;
+      transform: none;
+      font-size: 0.78rem;
+      padding: 0.35rem 0.7rem;
+   }
+   :where(.css-inventory-product-variant-media-gallery) .media-lightbox-download {
+      bottom: 0.85rem;
+      right: 0.75rem;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.78rem;
    }
 }
 @media (prefers-reduced-motion: reduce) {

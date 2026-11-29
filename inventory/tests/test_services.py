@@ -790,29 +790,8 @@ class MediaGalleryServicesTests(TestCase):
         results_none = get_media_gallery_data(params={"search": "Puma Runner"})
         self.assertEqual(results_none.count(), 0)
 
-    def test_get_media_gallery_data_filters(self):
-        # Filter by media_type
-        videos = get_media_gallery_data(params={"media_type": "VIDEO"})
-        self.assertEqual(videos.count(), 1)
-        self.assertEqual(videos.first(), self.m2)
-
-        # Filter by category
-        cat_results = get_media_gallery_data(params={"category": str(self.category.id)})
-        self.assertEqual(cat_results.count(), 2)
-
-        # Filter by stock
-        in_stock = get_media_gallery_data(params={"stock": "in_stock"})
-        self.assertEqual(in_stock.count(), 2)  # m1, m2 from v1
-
-        low_stock = get_media_gallery_data(params={"stock": "low_stock"})
-        self.assertEqual(low_stock.count(), 1)  # m3 from v2
-
-        # Filter by on_sale
-        on_sale = get_media_gallery_data(params={"on_sale": "1"})
-        self.assertEqual(on_sale.count(), 2)
-
     def test_get_media_gallery_data_with_request(self):
-        request = self.factory.get("/inventory/media/fetch/", {"search": "Adidas", "sort": "price_asc"})
+        request = self.factory.get("/inventory/media/fetch/", {"search": "Adidas"})
         results = get_media_gallery_data(request)
         self.assertEqual(results.count(), 1)
         self.assertEqual(results.first(), self.m3)

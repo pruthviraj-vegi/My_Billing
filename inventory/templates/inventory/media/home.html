@@ -61,66 +61,12 @@
                        autocomplete="off"
                        autofocus>
             </div>
-            {% if categories %}
-            <select name="category" class="filter-select" id="categoryFilter" aria-label="Filter by category">
-                <option value="all">All Categories</option>
-                {% for category in categories %}
-                    <option value="{{ category.cat_id }}">{{ category.cat_name }} ({{ category.media_count }})</option>
-                {% endfor %}
-            </select>
-            {% endif %}
             <button type="submit" class="btn btn-primary" id="searchSubmitBtn">
                 <i class="fas fa-search"></i>
                 Search
             </button>
         </form>
     </div>
-
-    <!-- ── Quick Filter Chips & Sort Bar ── -->
-    <div class="gallery-quick-bar">
-        <div class="gallery-chips-scroll" role="toolbar" aria-label="Quick media filters">
-            <button type="button" class="gallery-filter-chip active" data-filter-group="stock" data-value="all">
-                All Stock <span class="chip-count">{{ stats.variants_count }}</span>
-            </button>
-            <button type="button" class="gallery-filter-chip" data-filter-group="stock" data-value="in_stock">
-                <span class="badge-dot dot-in"></span> In Stock <span class="chip-count">{{ stats.in_stock_count }}</span>
-            </button>
-            <button type="button" class="gallery-filter-chip" data-filter-group="stock" data-value="low_stock">
-                <span class="badge-dot dot-low"></span> Low <span class="chip-count">{{ stats.low_stock_count }}</span>
-            </button>
-            <button type="button" class="gallery-filter-chip" data-filter-group="stock" data-value="out_of_stock">
-                <span class="badge-dot dot-out"></span> Out <span class="chip-count">{{ stats.out_of_stock_count }}</span>
-            </button>
-
-            <span class="gallery-chip-divider" aria-hidden="true"></span>
-
-            <button type="button" class="gallery-filter-chip" data-filter-group="media_type" data-value="IMAGE">
-                <i class="fas fa-image"></i> Photos <span class="chip-count">{{ stats.images_count }}</span>
-            </button>
-            <button type="button" class="gallery-filter-chip" data-filter-group="media_type" data-value="VIDEO">
-                <i class="fas fa-video"></i> Videos <span class="chip-count">{{ stats.videos_count }}</span>
-            </button>
-
-            <span class="gallery-chip-divider" aria-hidden="true"></span>
-
-            <button type="button" class="gallery-filter-chip" id="onSaleToggleBtn" aria-pressed="false">
-                <i class="fas fa-tag"></i> On Sale <span class="chip-count">{{ stats.on_sale_count }}</span>
-            </button>
-        </div>
-
-        <div class="gallery-sort-wrap">
-            <label for="sortFilter" class="gallery-sort-label">Sort:</label>
-            <select name="sort" class="filter-select" id="sortFilter" aria-label="Sort media">
-                <option value="newest">Newest First</option>
-                <option value="price_asc">Price: Low to High</option>
-                <option value="price_desc">Price: High to Low</option>
-                <option value="discount_desc">Highest Discount</option>
-                <option value="stock_desc">Highest Stock</option>
-                <option value="name_asc">Brand: A to Z</option>
-            </select>
-        </div>
-    </div>
-
     <!-- ── Main Gallery Content Viewport ── -->
     <div id="galleryViewport" class="layout-lookbook">
         <div id="galleryContent">
@@ -243,11 +189,6 @@
     // ── State Management ──
     const state = {
         search: '',
-        category: 'all',
-        stock: 'all',
-        media_type: 'all',
-        on_sale: false,
-        sort: 'newest',
         page: 1,
         view: localStorage.getItem('mybilling_media_view') || 'lookbook'
     };
@@ -261,9 +202,6 @@
     // ── DOM References ──
     const searchForm = document.getElementById('searchForm');
     const searchInput = document.getElementById('mediaSearchInput');
-    const categoryFilter = document.getElementById('categoryFilter');
-    const sortFilter = document.getElementById('sortFilter');
-    const onSaleToggleBtn = document.getElementById('onSaleToggleBtn');
     const refreshBtn = document.getElementById('refreshGalleryBtn');
     const viewport = document.getElementById('galleryViewport');
     const galleryContent = document.getElementById('galleryContent');
@@ -343,11 +281,6 @@
 
         const params = new URLSearchParams();
         if (state.search) params.set('search', state.search);
-        if (state.category && state.category !== 'all') params.set('category', state.category);
-        if (state.stock && state.stock !== 'all') params.set('stock', state.stock);
-        if (state.media_type && state.media_type !== 'all') params.set('media_type', state.media_type);
-        if (state.on_sale) params.set('on_sale', '1');
-        if (state.sort && state.sort !== 'newest') params.set('sort', state.sort);
         if (state.page > 1) params.set('page', state.page);
 
         const url = '{% url "inventory:media_gallery_fetch" %}?' + params.toString();
@@ -431,78 +364,19 @@
         });
     }
 
-    if (categoryFilter) {
-        categoryFilter.addEventListener('change', function() {
-            state.category = this.value;
-            fetchGallery(true);
-        });
-    }
-
-    if (sortFilter) {
-        sortFilter.addEventListener('change', function() {
-            state.sort = this.value;
-            fetchGallery(true);
-        });
-    }
-
-    // Quick Filter Chips (Stock & Media Type)
-    document.querySelectorAll('.gallery-filter-chip[data-filter-group]').forEach(chip => {
-        chip.addEventListener('click', () => {
-            const group = chip.dataset.filterGroup;
-            const value = chip.dataset.value;
-
-            if (group === 'media_type' && state.media_type === value) {
-                state.media_type = 'all';
-                chip.classList.remove('active');
-            } else {
-                state[group] = value;
-                document.querySelectorAll(`.gallery-filter-chip[data-filter-group="${group}"]`).forEach(c => {
-                    c.classList.toggle('active', c === chip);
-                });
-            }
-            fetchGallery(true);
-        });
-    });
-
-    if (onSaleToggleBtn) {
-        onSaleToggleBtn.addEventListener('click', () => {
-            state.on_sale = !state.on_sale;
-            onSaleToggleBtn.classList.toggle('active', state.on_sale);
-            onSaleToggleBtn.setAttribute('aria-pressed', String(state.on_sale));
-            fetchGallery(true);
-        });
-    }
-
     if (refreshBtn) {
         refreshBtn.addEventListener('click', () => {
             fetchGallery(false);
         });
     }
 
-    // ── Reset Filters (Delegated) ──
+    // ── Reset Search (Delegated) ──
     document.addEventListener('click', (e) => {
         if (e.target.closest('#resetGalleryFiltersBtn') || e.target.closest('.reset-filters-action')) {
             state.search = '';
-            state.category = 'all';
-            state.stock = 'all';
-            state.media_type = 'all';
-            state.on_sale = false;
-            state.sort = 'newest';
             state.page = 1;
 
             if (searchInput) searchInput.value = '';
-            if (categoryFilter) categoryFilter.value = 'all';
-            if (sortFilter) sortFilter.value = 'newest';
-            if (onSaleToggleBtn) {
-                onSaleToggleBtn.classList.remove('active');
-                onSaleToggleBtn.setAttribute('aria-pressed', 'false');
-            }
-            document.querySelectorAll('.gallery-filter-chip[data-filter-group="stock"]').forEach(c => {
-                c.classList.toggle('active', c.dataset.value === 'all');
-            });
-            document.querySelectorAll('.gallery-filter-chip[data-filter-group="media_type"]').forEach(c => {
-                c.classList.remove('active');
-            });
 
             fetchGallery(true);
         }
