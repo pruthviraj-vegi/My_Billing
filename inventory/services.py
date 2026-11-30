@@ -2142,22 +2142,13 @@ MEDIA_GALLERY_SEARCH_FIELDS = [
 
 
 def get_media_gallery_stats() -> dict:
-    """
-    Compute aggregate metrics across photographed garment variants, active categories,
-    and stock health for the media gallery hub.
-    """
+    """Return the media count displayed by the gallery header."""
     total_media = VariantMedia.objects.filter(
         variant__is_deleted=False,
         variant__status=ProductVariant.VariantStatus.ACTIVE,
     ).count()
 
-    stats = {
-        "total_media": total_media,
-    }
-
-    return {
-        "stats": stats,
-    }
+    return {"total_media": total_media}
 
 
 def get_media_gallery_data(request=None, params=None):

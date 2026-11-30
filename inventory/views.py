@@ -1953,12 +1953,7 @@ def supplier_inventory_analysis_fetch(request, supplier_id):
 
 @required_permission("inventory.view_dashboard")
 def media_gallery(request):
-    """
-    Media Gallery hub with live inventory visual metrics and interactive filters.
-
-    Computes aggregate metrics across photographed garment variants, active categories,
-    and stock health to power the ambient hero statistics.
-    """
+    """Render the media gallery with its displayed media count."""
     context = get_media_gallery_stats()
     return render(request, "inventory/media/home.html", context)
 

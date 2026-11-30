@@ -277,6 +277,8 @@ class DamageResolutionServiceTestCase(TestCase):
         # Add view permission to user
         perm = Permission.objects.get(codename="view_productvariant")
         self.user.user_permissions.add(perm)
+        export_perm = Permission.objects.get(codename="export_reports")
+        self.user.user_permissions.add(export_perm)
 
         InventoryService.damage_log(
             variant=self.variant,
