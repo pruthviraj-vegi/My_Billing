@@ -2,7 +2,7 @@
 
 import logging
 
-from django.http import JsonResponse, HttpResponseForbidden
+from django.http import FileResponse, Http404, JsonResponse, HttpResponseForbidden
 from django.shortcuts import render, get_object_or_404
 from django.views.decorators.http import require_POST
 
@@ -166,11 +166,26 @@ def check_pdf_job_status(request, job_id):
     }
 
     if job.status == StatusChoices.DONE and job.file:
-        response_data["download_url"] = job.file.url
+        response_data["download_url"] = job.download_url
     elif job.status == StatusChoices.FAILED:
         response_data["error"] = job.error_message
 
     return JsonResponse(response_data)
+
+
+def download_pdf_job(request, job_id):
+    """Serve completed reports only to their currently authorized owner."""
+    job = get_object_or_404(PdfJob, pk=job_id, created_by=request.user, status=StatusChoices.DONE)
+    if job.job_type not in _allowed_job_types(request.user):
+        return HttpResponseForbidden()
+    if not job.file:
+        raise Http404
+    try:
+        response = FileResponse(job.file.open("rb"), content_type="application/pdf")
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 def downloads_page(request):

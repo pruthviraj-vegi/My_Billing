@@ -273,6 +273,7 @@ STATICFILES_DIRS = [
 
 # Media files
 MEDIA_URL = "/media/"
+PRIVATE_REPORT_ROOT = Path(config("PRIVATE_REPORT_ROOT", default=str(BASE_DIR / "private_reports")))
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 # Default primary key field type

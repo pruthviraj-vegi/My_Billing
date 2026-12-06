@@ -24,6 +24,7 @@ from django.db.models import (
 )
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse
+from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_GET
@@ -1070,6 +1071,10 @@ def get_supplier_report_data(supplier, date_range):
     return context
 
 
+@required_permission("supplier.view_supplier")
+@required_permission("supplier.view_supplierinvoice")
+@required_permission("supplier.view_supplierpayment")
+@required_permission("supplier.download_report")
 def supplier_report(request, pk):
     """Generate a comprehensive report showing all purchases and payments for a supplier sorted by date."""
     supplier = get_object_or_404(Supplier, id=pk)
@@ -1086,6 +1091,10 @@ def supplier_report(request, pk):
     return render(request, "supplier/report.html", context)
 
 
+@required_permission("supplier.view_supplier")
+@required_permission("supplier.view_supplierinvoice")
+@required_permission("supplier.view_supplierpayment")
+@required_permission("supplier.download_report")
 def supplier_report_fetch(request, pk):
     """AJAX endpoint to fetch supplier report data - optimized version"""
 
@@ -1129,6 +1138,8 @@ def supplier_report_fetch(request, pk):
     )
 
 
+@required_permission("supplier.change_supplierpayment")
+@require_POST
 def auto_reallocate(request, pk):
     """
     Auto reallocate payments using FIFO method.

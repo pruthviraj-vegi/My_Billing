@@ -79,7 +79,7 @@ def generate_invoice_report_pdf_task(self, job_id):
                 f'to {end_date.strftime("%d %b %Y")} is ready.'
             ),
             action_label="Download PDF",
-            action_url=job.file.url,
+            action_url=job.download_url,
             linked_object=job,
         )
 
@@ -143,7 +143,7 @@ def generate_variants_pdf_task(self, job_id):
             title="Variants Report Ready",
             message="Your variants report is ready for download.",
             action_label="Download PDF",
-            action_url=job.file.url,
+            action_url=job.download_url,
             linked_object=job,
         )
 

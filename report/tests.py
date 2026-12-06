@@ -468,11 +468,35 @@ class ReportPermissionTests(TestCase):
         self.grant(["inventory.view_productvariant", "inventory.export_reports"])
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-        self.assertIn("download_url", response.json())
+        self.assertEqual(response.json()["download_url"], job.download_url)
         self.grant(["inventory.view_productvariant"])
         self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(job.download_url).status_code, 403)
         self.client.force_login(self.other_user)
+        self.assertEqual(self.client.get(job.download_url).status_code, 404)
         self.assertEqual(self.client.get(url).status_code, 404)
+
+    @patch("report.views.upload_pdf_to_r2")
+    @patch("report.views.HTML")
+    @patch("report.views._render_pdf_html", return_value="")
+    def test_uploaded_pdfs_receive_distinct_keys(self, render, html, upload):
+        from report.views import generate_pdf
+        html.return_value.write_pdf.return_value = b"pdf"
+        for _ in range(2):
+            generate_pdf("template", "invoice", {}, upload_to_r2=True)
+        keys = [call.kwargs["filename"] for call in upload.call_args_list]
+        self.assertEqual(len(set(keys)), 2)
+
+    def test_cart_and_supplier_permissions_precede_record_lookup(self):
+        route = reverse("cart:manage_cart_item", args=[999999])
+        for method in (self.client.put, self.client.delete):
+            self.assertEqual(method(route).status_code, 403)
+        for name in ("report", "report_fetch"):
+            self.assertEqual(self.client.get(reverse("supplier:" + name, args=[999999])).status_code, 403)
+        route = reverse("supplier:auto_reallocate", args=[999999])
+        self.assertEqual(self.client.post(route).status_code, 403)
+        self.grant(["supplier.change_supplierpayment"])
+        self.assertEqual(self.client.get(route).status_code, 405)
 
     def test_download_list_filters_revoked_and_unknown_report_types(self):
         from django.http import HttpResponse

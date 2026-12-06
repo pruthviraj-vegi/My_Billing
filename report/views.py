@@ -7,6 +7,7 @@ import logging
 from datetime import datetime
 from decimal import Decimal
 from io import BytesIO
+from uuid import uuid4
 
 import qrcode
 from django.conf import settings
@@ -111,8 +112,6 @@ def generate_pdf(
         presentational_hints=True
     )
 
-    filename = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
-
     # Upload to R2 only if requested
     if upload_to_r2:
         try:
@@ -123,7 +122,7 @@ def generate_pdf(
 
             r2_url = upload_pdf_to_r2(
                 file_obj=pdf_buffer,
-                filename=filename,
+                filename=f"{uuid4().hex}.pdf",
                 bucket_type=bucket_type,
             )
 
@@ -135,6 +134,7 @@ def generate_pdf(
             return None
 
     # Return HTTP response
+    filename = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
     response = HttpResponse(pdf_file, content_type="application/pdf")
     response["Content-Disposition"] = f'filename="{filename}"'
     response["pdfkit-dpi"] = "800"

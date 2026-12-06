@@ -2,6 +2,10 @@
 
 import logging
 
+from django.conf import settings
+from django.core.files.storage import FileSystemStorage
+from django.urls import reverse
+
 from django.contrib.auth import get_user_model
 from django.db import models
 
@@ -326,6 +330,10 @@ class StatusChoices(models.TextChoices):
     FAILED = "failed", "Failed"
 
 
+def private_report_storage():
+    return FileSystemStorage(location=settings.PRIVATE_REPORT_ROOT)
+
+
 class PdfJob(models.Model):
     """PDF job model"""
 
@@ -335,7 +343,7 @@ class PdfJob(models.Model):
     job_type = models.CharField(max_length=100)  # e.g. 'invoice_report'
     parameters = models.JSONField(default=dict)  # start_date, end_date, filters etc.
 
-    file = models.FileField(upload_to="pdf_jobs/", null=True, blank=True)
+    file = models.FileField(storage=private_report_storage, upload_to="pdf_jobs/", null=True, blank=True)
     error_message = models.TextField(blank=True)
 
     created_by = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -344,6 +352,10 @@ class PdfJob(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+    @property
+    def download_url(self):
+        return reverse("report:download_pdf_job", args=[self.pk])
 
     @property
     def title(self):
@@ -385,15 +397,6 @@ class PdfJob(models.Model):
             except Exception as e:
                 logger.warning("Could not delete file for PdfJob %s: %s", self.id, e)
 
-            # 2. Delete from Cloudflare R2 storage if file URL exists
-            try:
-                from api.cloudflare import delete_from_r2, BucketType
-                if hasattr(self.file, "url") and self.file.url:
-                    delete_from_r2(self.file.url, bucket_type=BucketType.INVOICE)
-            except Exception as e:
-                logger.debug("R2 file deletion skipped/failed for PdfJob %s: %s", self.id, e)
-
-        # 3. Hard delete database row
         return super().delete()
 
     def delete(self, using=None, keep_parents=False):

@@ -19,12 +19,12 @@
   <td>
     <div class="action-buttons">
     {% if job.status == 'done' and job.file %}
-      <a href="{{ job.file.url }}" target="_blank"
+      <a href="{{ job.download_url }}" target="_blank"
          class="btn-action btn-view"
          title="View PDF">
         <i class="fas fa-eye"></i>
       </a>
-      <a href="{{ job.file.url }}" download
+      <a href="{{ job.download_url }}" download
          class="btn-action btn-edit"
          title="Download PDF">
         <i class="fas fa-download"></i>

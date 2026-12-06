@@ -61,6 +61,7 @@ urlpatterns = [
         views_jobs.check_pdf_job_status,
         name="pdf_job_status",
     ),
+    path("pdf-job/<int:job_id>/download/", views_jobs.download_pdf_job, name="download_pdf_job"),
     path("downloads/", views_jobs.downloads_page, name="downloads_page"),
     path("downloads/fetch/", views_jobs.downloads_fetch, name="downloads_fetch"),
     path(

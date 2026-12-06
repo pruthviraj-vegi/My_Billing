@@ -459,6 +459,11 @@ def manage_cart_item(request, item_id):
     Handles PUT requests to update an item's quantity or price, returning
     the new totals. Handles DELETE requests to remove the item from its cart.
     """
+    perm = "cart.change_cartitem" if request.method == "PUT" else "cart.delete_cartitem"
+    return required_permission(perm)(_mutate_cart_item)(request, item_id)
+
+
+def _mutate_cart_item(request, item_id):
     try:
         cart_item = CartItem.objects.get(id=item_id)
 

@@ -15,5 +15,7 @@ ai/*
 docs/*
 .pylintrc
 media/*
+/private_reports/
 .claude/*
 graphify-out/*
+.graphifyignore

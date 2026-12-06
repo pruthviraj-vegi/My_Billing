@@ -10,7 +10,7 @@
   <div class="page-header">
     <h2 class="page-title">{{ supplier.name }}</h2>
     <div class="page-actions">
-      {% if perms.supplier.download_report %}
+      {% if perms.supplier.view_supplier and perms.supplier.view_supplierinvoice and perms.supplier.view_supplierpayment and perms.supplier.download_report %}
         <a href="{% url 'supplier:report' supplier.pk %}" class="btn btn-info">
           <i class="fas fa-chart-line"></i>
           View Report
@@ -22,14 +22,16 @@
           Stock Analysis
         </a>
       {% endif %}
-      {% if perms.supplier.view_supplierinvoice or perms.supplier.view_supplierpayment %}
-        <a href="{% url 'supplier:auto_reallocate' supplier.pk %}"
+      {% if perms.supplier.change_supplierpayment %}
+        <form method="post" action="{% url 'supplier:auto_reallocate' supplier.pk %}" onsubmit="return confirmAutoReallocate()">
+          {% csrf_token %}
+          <button type="submit"
            class="btn btn-warning"
-           id="autoReallocateBtn"
-           onclick="return confirmAutoReallocate()">
+           id="autoReallocateBtn">
           <i class="fas fa-sync-alt"></i>
           Auto Reallocate
-        </a>
+          </button>
+        </form>
       {% endif %}
       {% if perms.supplier.change_supplier %}
         <a href="{% url 'supplier:edit' supplier.pk %}" class="btn btn-primary">

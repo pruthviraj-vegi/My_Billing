@@ -3,6 +3,7 @@
 import base64
 import io
 import logging
+import re
 from datetime import datetime
 
 import qrcode
@@ -17,6 +18,9 @@ from report.views import generate_pdf
 from setting.models import ShopDetails, ReportConfiguration, PaymentDetails
 
 logger = logging.getLogger(__name__)
+
+# Old timestamp keys can point at another document generated in the same second.
+LEGACY_PDF_KEY = re.compile(r"/[0-9]{8}_[0-9]{6}\.pdf$")
 
 
 @login_not_required
@@ -40,7 +44,7 @@ def generate_invoice_pdf(invoice, request):
     """
     # Check if valid PDF exists (not outdated)
     existing_pdf = InvoicePDF.get_valid_pdf(invoice)
-    if existing_pdf and check_file_exists(existing_pdf.pdf_url):
+    if existing_pdf and not LEGACY_PDF_KEY.search(existing_pdf.pdf_url) and check_file_exists(existing_pdf.pdf_url):
         return {
             "url": existing_pdf.pdf_url,
             "generated_at": existing_pdf.generated_at.isoformat(),
@@ -161,7 +165,7 @@ def generate_statement_pdf(customer, start_date, end_date, request):
         customer, start_date, end_date, customer.credit_summary.balance_amount
     )
 
-    if existing_pdf and check_file_exists(
+    if existing_pdf and not LEGACY_PDF_KEY.search(existing_pdf.pdf_url) and check_file_exists(
         existing_pdf.pdf_url, bucket_type=BucketType.STATEMENT
     ):
         logger.debug(
