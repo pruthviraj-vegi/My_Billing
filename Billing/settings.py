@@ -310,7 +310,11 @@ CELERY_RESULT_EXPIRES = config(
 AUTH_USER_MODEL = "user.CustomUser"
 
 # Admin Security
-ADMIN_URL = config("ADMIN_URL", default="admin/")  # Allow customizing admin URL
+ADMIN_URL = config(
+    "ADMIN_URL",
+    default="admin/",
+    cast=lambda v: v.split("#", 1)[0].strip().lstrip("/"),
+)  # Allow customizing admin URL
 
 # WhatsApp Template Names (configurable per environment)
 WA_INVOICE_TEMPLATE = config("WA_INVOICE_TEMPLATE", default="invoice_template")
