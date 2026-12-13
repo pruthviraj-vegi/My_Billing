@@ -1,5 +1,5 @@
 boto3==1.44.14
-celery==5.7.0
+celery[redis]==5.7.0
 Django==5.2.19
 django-redis==7.0.0
 num2words==0.5.14

@@ -1968,7 +1968,7 @@ def media_gallery_fetch(request):
         request,
         media_qs,
         "inventory/media/fetch.html",
-        per_page=28,
+        per_page=84 if request.GET.get("view") == "photos" else 28,
     )
 
 

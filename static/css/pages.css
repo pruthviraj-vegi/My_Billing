@@ -2339,6 +2339,104 @@
     font-size: 0.82rem;
 }
 
+/* Photo wall: varied heights create a staggered, image-led layout. */
+:where(.css-media-gallery) .layout-photos .gallery-grid {
+    display: block;
+    columns: 190px;
+    column-gap: 0.75rem;
+    padding: 0.25rem;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-card {
+    display: inline-flex;
+    width: 100%;
+    margin-bottom: 0.75rem;
+    break-inside: avoid;
+    border: 0;
+    border-radius: 1.1rem;
+    animation: none;
+    opacity: 1;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-card-image-box {
+    display: block;
+    aspect-ratio: 4 / 5;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-card:nth-child(3n + 2) .gallery-card-image-box {
+    aspect-ratio: 1 / 1;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-card:nth-child(5n + 3) .gallery-card-image-box {
+    aspect-ratio: 2 / 3;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-card:nth-child(7n + 4) .gallery-card-image-box {
+    aspect-ratio: 4 / 7;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-card:nth-child(11n + 6) .gallery-card-image-box {
+    aspect-ratio: 5 / 6;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-card-img {
+    height: 100%;
+    object-fit: cover;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-card-trigger::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.22));
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-card:hover .gallery-card-trigger::before,
+:where(.css-media-gallery) .layout-photos .gallery-card:focus-within .gallery-card-trigger::before {
+    opacity: 1;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-card-footer,
+:where(.css-media-gallery) .layout-photos .card-overlay-top,
+:where(.css-media-gallery) .layout-photos .card-video-pill,
+:where(.css-media-gallery) .layout-photos .fallback-text {
+    display: none;
+}
+
+:where(.css-media-gallery) .layout-photos .gallery-img-fallback {
+    min-height: 0;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :where(.css-media-gallery) .layout-photos .gallery-card:hover {
+        transform: translateY(-7px) scale(1.015);
+        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :where(.css-media-gallery) .layout-photos .gallery-card,
+    :where(.css-media-gallery) .layout-photos .gallery-card-img,
+    :where(.css-media-gallery) .layout-photos .gallery-card-trigger::before {
+        transition: none;
+    }
+    :where(.css-media-gallery) .layout-photos .gallery-card:hover,
+    :where(.css-media-gallery) .layout-photos .gallery-card:hover .gallery-card-img {
+        transform: none;
+    }
+}
+
+@media (max-width: 480px) {
+    :where(.css-media-gallery) .layout-photos .gallery-grid {
+        columns: 140px;
+    }
+}
+
 /* ============================================================
    GALLERY CARD (Image Stage + Clean 3-Row Footer)
    ============================================================ */

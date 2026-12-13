@@ -67,7 +67,7 @@
                          alt="{{ media.alt_text|default:media.variant.product.name|default:'Product Photo' }}"
                          class="gallery-card-img"
                          loading="lazy"
-                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+                         onerror="if (!this.dataset.retried &amp;&amp; this.closest('.gallery-card').dataset.original &amp;&amp; this.src !== new URL(this.closest('.gallery-card').dataset.original, document.baseURI).href) { this.dataset.retried = 'true'; this.src = this.closest('.gallery-card').dataset.original; } else { this.style.display='none'; this.nextElementSibling.style.display='flex'; }" />
                     <div class="gallery-img-fallback" style="display:none;">
                         <i class="fas fa-tshirt fallback-icon"></i>
                         <span class="fallback-text">Photo Not Available</span>

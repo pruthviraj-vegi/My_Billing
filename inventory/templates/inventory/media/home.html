@@ -34,6 +34,13 @@
                         aria-label="Compact Grid">
                     <i class="fas fa-th"></i>
                 </button>
+                <button type="button"
+                        class="view-density-btn"
+                        data-view="photos"
+                        title="Photo wall"
+                        aria-label="Photo wall">
+                    <i class="fas fa-images"></i>
+                </button>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="refreshGalleryBtn">
                 <i class="fas fa-sync-alt"></i>
@@ -236,20 +243,25 @@
 
     // ── Apply Layout Density Mode ──
     function applyViewMode(view) {
-        state.view = view === 'compact' ? 'compact' : 'lookbook';
+        state.view = ['lookbook', 'compact', 'photos'].includes(view) ? view : 'lookbook';
         localStorage.setItem('mybilling_media_view', state.view);
         if (viewport) {
-            viewport.className = state.view === 'compact' ? 'layout-compact' : 'layout-lookbook';
+            viewport.className = `layout-${state.view}`;
         }
         densityButtons.forEach(btn => {
             btn.classList.toggle('active', btn.dataset.view === state.view);
+            btn.setAttribute('aria-pressed', String(btn.dataset.view === state.view));
         });
     }
 
     applyViewMode(state.view);
 
     densityButtons.forEach(btn => {
-        btn.addEventListener('click', () => applyViewMode(btn.dataset.view));
+        btn.addEventListener('click', () => {
+            const wasPhotos = state.view === 'photos';
+            applyViewMode(btn.dataset.view);
+            if (wasPhotos !== (state.view === 'photos')) fetchGallery(true);
+        });
     });
 
     // ── Skeleton Loader Renderer ──
@@ -282,6 +294,7 @@
         const params = new URLSearchParams();
         if (state.search) params.set('search', state.search);
         if (state.page > 1) params.set('page', state.page);
+        if (state.view === 'photos') params.set('view', 'photos');
 
         const url = '{% url "inventory:media_gallery_fetch" %}?' + params.toString();
 
