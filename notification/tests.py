@@ -71,6 +71,12 @@ class NotifyTests(TestCase):
     def setUp(self):
         self.user = create_test_user(phone_number="9999999001")
 
+    def test_estimate_notification_metadata(self):
+        from notification.registry import get_meta
+
+        self.assertEqual(get_meta("estimate_sent")["color"], "var(--success)")
+        self.assertEqual(get_meta("estimate_failed")["color"], "var(--danger)")
+
     def test_notify_creates_notification(self):
         notification = notify(
             user=self.user,

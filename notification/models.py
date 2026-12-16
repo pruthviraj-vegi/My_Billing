@@ -122,7 +122,7 @@ class MessageLog(models.Model):
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="message_logs"
     )
     customer = models.ForeignKey(
-        "customer.Customer", on_delete=models.CASCADE, related_name="message_logs"
+        "customer.Customer", on_delete=models.CASCADE, null=True, blank=True, related_name="message_logs"
     )
     message_type = models.CharField(
         max_length=50, db_index=True, help_text="e.g. 'statement', 'invoice', 'balance', 'payment'"
@@ -168,7 +168,10 @@ class MessageLog(models.Model):
         )
 
     @classmethod
-    def is_duplicate_in_flight(cls, customer, message_type, cooldown_seconds=60, timeout_seconds=300):
+    def is_duplicate_in_flight(
+        cls, customer, message_type, cooldown_seconds=60, timeout_seconds=300,
+        *, content_hash=None, **filters,
+    ):
         """Check if a message for this customer and message_type is currently PENDING/PROCESSING,
         or was SENT within `cooldown_seconds`.
 
@@ -183,6 +186,7 @@ class MessageLog(models.Model):
         # 1. Active in-flight check (only within timeout window)
         active_cutoff = timezone.now() - timedelta(seconds=timeout_seconds)
         if cls.objects.filter(
+            **filters,
             customer=customer,
             message_type=message_type,
             status__in=[MessageStatusChoices.PENDING, MessageStatusChoices.PROCESSING],
@@ -190,13 +194,18 @@ class MessageLog(models.Model):
         ).exists():
             return True
 
-        # 2. Recent cooldown check
+        # Pending sends block all revisions. Only identical delivered snapshots cool down.
         cutoff = timezone.now() - timedelta(seconds=cooldown_seconds)
+        if content_hash is not None:
+            filters["payload_data__content_hash"] = content_hash
+            filters["updated_at__gte"] = cutoff
+        else:
+            filters["created_at__gte"] = cutoff
         return cls.objects.filter(
+            **filters,
             customer=customer,
             message_type=message_type,
             status=MessageStatusChoices.SENT,
-            created_at__gte=cutoff,
         ).exists()
 
 

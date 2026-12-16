@@ -82,6 +82,70 @@ class CartManager {
         this.priceToggleState = false;
     }
 
+    initEstimateDialog() {
+        const dialog = document.getElementById('estimateDialog');
+        if (!dialog) return;
+        const form = dialog.querySelector('form');
+        const error = form.querySelector('[role="alert"]');
+        const send = form.querySelector('[type="submit"]');
+        document.body.appendChild(dialog);
+        const hasItems = () => this.dom.body?.querySelector('tr[id^="cart-item-"]');
+        dialog.addEventListener('show.bs.modal', event => {
+            if (!hasItems()) {
+                event.preventDefault();
+                this.notify('Add items to the cart first.', 'warning');
+                return;
+            }
+            form.reset();
+            error.textContent = '';
+        });
+        dialog.addEventListener('shown.bs.modal', () => form.elements.phone.focus());
+        dialog.addEventListener('hide.bs.modal', event => {
+            if (send.disabled) event.preventDefault();
+        });
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (send.disabled) return;
+            if (!hasItems()) {
+                error.textContent = 'Add items to the cart first.';
+                return;
+            }
+            if (this.pendingRequests.size || this.isProcessingBarcode) {
+                error.textContent = 'Wait for cart updates to finish, then try again.';
+                return;
+            }
+            const phone = form.elements.phone;
+            if (!/^(?:[+]?91)?[6-9][0-9]{9}$/.test(phone.value.trim().replace(/[ -]/g, ''))) {
+                error.textContent = 'Enter a valid Indian mobile number.';
+                phone.focus();
+                return;
+            }
+            error.textContent = '';
+            send.disabled = true;
+            send.textContent = 'Sending…';
+            let data;
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST', body: new FormData(form),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                data = await response.json();
+                if (!response.ok || !data.success) {
+                    error.textContent = data.message || 'Could not queue estimate.';
+                    return;
+                }
+            } catch {
+                error.textContent = 'Could not confirm sending. Check your notifications.';
+                return;
+            } finally {
+                send.disabled = false;
+                send.textContent = 'Send PDF';
+            }
+            this.hideModal(dialog);
+            this.notify(data.message, 'success');
+        });
+    }
+
     initListeners() {
         const { form, body, archiveBtn, clearBtn, directPrintBtn } = this.dom;
 
@@ -115,6 +179,7 @@ class CartManager {
             });
         }
 
+        this.initEstimateDialog();
         this.initDropdown();
         this.initPriceToggle();
         this.initBarcodeSuggestions();

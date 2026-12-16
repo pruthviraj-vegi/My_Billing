@@ -19,6 +19,16 @@ HOW TO ADD A NEW TYPE:
 
 NOTIFICATION_REGISTRY = {
     # ── Active types (currently wired to producers) ─────────
+    "estimate_sent": {
+        "icon": "fa-check-circle",
+        "color": "var(--success)",
+        "label": "Estimate Sent",
+    },
+    "estimate_failed": {
+        "icon": "fa-exclamation-triangle",
+        "color": "var(--danger)",
+        "label": "Estimate Failed",
+    },
     "pdf_ready": {
         "icon": "fa-file-pdf",
         "color": "var(--success)",

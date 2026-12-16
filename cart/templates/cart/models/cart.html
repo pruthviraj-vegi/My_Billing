@@ -103,6 +103,14 @@
                        data-cart-id="{{ cart.id }}" title="Clear Cart">
                         <i class="fas fa-trash"></i>
                     </a>
+                    {% if cart.status == "OPEN" and perms.cart.view_cart %}
+                    <button type="button" class="cart-option-btn" id="sendEstimateBtn"
+                            data-bs-toggle="modal" data-bs-target="#estimateDialog"
+                            aria-haspopup="dialog" aria-label="Send estimate PDF on WhatsApp"
+                            title="Send estimate PDF on WhatsApp">
+                        <i class="fab fa-whatsapp text-success" aria-hidden="true"></i>
+                    </button>
+                    {% endif %}
                     {% if shop_details.is_direct_print_enabled %}
                     <a class="cart-option-btn"
                        href="#"
@@ -161,6 +169,33 @@
         </div>
     </div>
 </div>
+
+{% if cart.status == "OPEN" and perms.cart.view_cart %}
+<div class="modal fade" id="estimateDialog" tabindex="-1" aria-labelledby="estimateTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" data-allow-double-submit action="{% url 'report:send_estimate' cart.pk %}" method="post">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h2 id="estimateTitle" class="modal-title">
+                    <i class="fab fa-whatsapp text-success me-1" aria-hidden="true"></i>
+                    Send estimate PDF
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label for="estimatePhone" class="form-label">WhatsApp number</label>
+                <input type="tel" inputmode="tel" name="phone" id="estimatePhone" class="form-control"
+                       placeholder="10-digit mobile number" autocomplete="off" maxlength="18" required>
+                <div class="text-danger" role="alert"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Send PDF</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
 
 <!-- Barcode Scanner Dialog -->
 <dialog id="barcodeScannerDialog" class="scanner-dialog">

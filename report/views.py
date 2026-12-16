@@ -7,16 +7,20 @@ import logging
 from datetime import datetime
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit
 from uuid import uuid4
 
 import qrcode
 from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.db.models import DecimalField, F, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from django.shortcuts import render, get_object_or_404
 from django.template.loader import get_template
-from weasyprint import HTML
+from django.utils._os import safe_join
+from weasyprint import HTML, URLFetcher
 
 from barcode import Code128
 from barcode.base import Barcode
@@ -108,16 +112,35 @@ def generate_pdf(
     """
     html = _render_pdf_html(template_name, context, report_type)
 
-    pdf_file = HTML(string=html, base_url=str(settings.STATIC_ROOT)).write_pdf(
-        presentational_hints=True
-    )
+    return pdf_from_html(html, report_type, upload_to_r2)
+
+
+class EstimateAssetFetcher(URLFetcher):
+    """Resolve Django static URLs on the worker, including collected assets."""
+
+    def fetch(self, url, headers=None):
+        prefix = urljoin("file:///", settings.STATIC_URL)
+        if url.startswith(prefix):
+            name = unquote(urlsplit(url[len(prefix):]).path)
+            path = finders.find(name) or safe_join(settings.STATIC_ROOT, name)
+            if Path(path).is_file():
+                url = Path(path).as_uri()
+        return super().fetch(url, headers)
+
+
+def pdf_from_html(html, report_type, upload_to_r2):
+    """Convert rendered report HTML to a PDF response or an uploaded URL."""
+    fetcher = EstimateAssetFetcher() if report_type == "ESTIMATE" else None
+    pdf_file = HTML(
+        string=html, base_url=str(settings.STATIC_ROOT), url_fetcher=fetcher
+    ).write_pdf(presentational_hints=True)
 
     # Upload to R2 only if requested
     if upload_to_r2:
         try:
             pdf_buffer = BytesIO(pdf_file)
             bucket_type = (
-                BucketType.INVOICE if report_type == "INVOICE" else BucketType.STATEMENT
+                BucketType.INVOICE if report_type in ("INVOICE", "ESTIMATE") else BucketType.STATEMENT
             )
 
             r2_url = upload_pdf_to_r2(

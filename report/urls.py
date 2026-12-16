@@ -71,6 +71,7 @@ urlpatterns = [
     ),
 
     # ── WhatsApp / messaging ───────────────────────────────────
+    path("send-estimate/<int:pk>/", statements.send_estimate, name="send_estimate"),
     path("send-invoice/<int:pk>/", statements.send_invoice, name="send_invoice"),
     path(
         "send-statement/<int:pk>/", statements.send_statement, name="send_pdf_statement"

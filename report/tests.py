@@ -394,13 +394,14 @@ class ReportPermissionTests(TestCase):
         "invoice_report_pdf": ("invoice.view_invoice",),
         "request_variants_pdf": ("inventory.view_productvariant", "inventory.export_reports"),
         "request_invoice_report_pdf": ("invoice.view_invoice",),
+        "send_estimate": ("cart.view_cart",),
         "send_invoice": ("invoice.view_invoice",),
         "send_pdf_statement": ("customer.view_customercreditsummary", "customer.export_customers"),
         "send_text": ("customer.view_payment",),
         "send_balance": ("customer.view_customercreditsummary",),
     }
     object_routes = {"invoice_pdf", "direct_print_invoice", "estimate_pdf", "direct_print_estimate",
-                     "barcode", "credit_ind_pdf", "supplier_ind_pdf", "send_invoice",
+                     "barcode", "credit_ind_pdf", "supplier_ind_pdf", "send_invoice", "send_estimate",
                      "send_pdf_statement", "send_text", "send_balance"}
 
     def setUp(self):
@@ -534,3 +535,81 @@ class ReportPermissionTests(TestCase):
             codename="export_reports"))
         self.assertEqual(self.client.post(self.url("request_variants_pdf")).status_code, 403)
         self.assertEqual(task.call_count, 1)
+
+    @patch("notification.tasks.send_template", return_value={"success": True})
+    @patch("report.views.upload_pdf_to_r2", return_value="https://example.com/estimate.pdf")
+    @patch("report.statements.send_customer_message_task.delay")
+    def test_walk_in_estimate_survives_checkout(self, delay, upload, send):
+        from Billing.tests.helpers import create_test_cart, create_test_variant
+        from cart.models import CartItem
+
+        self.grant(["cart.view_cart"])
+        cart = create_test_cart(user=self.user)
+        url = reverse("report:send_estimate", args=[cart.pk])
+        self.assertContains(self.client.get(reverse("cart:get_cart_data", args=[cart.pk])), url)
+        phone = {"phone": "+91 98765 43210"}
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url, phone).status_code, 400)
+        CartItem.objects.create(cart=cart, product_variant=create_test_variant(), quantity=2, price=125)
+        self.assertEqual(self.client.post(url, {"phone": "invalid"}).status_code, 400)
+        self.assertFalse(MessageLog.objects.exists())
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, phone)
+        self.assertEqual(response.status_code, 200)
+        log = MessageLog.objects.get()
+        delay.assert_called_once_with(log.pk)
+        self.assertIsNone(log.customer_id)
+        self.assertIn("250", log.payload_data["html"])
+        self.assertIn("computer-generated estimate", log.payload_data["html"])
+        digest = log.payload_data["content_hash"]
+        self.assertEqual(self.client.post(url, phone).status_code, 409)
+        filename = f"Estimate-{cart.pk}.pdf"
+        cart.delete()
+        send_customer_message_task.run(log.pk)
+        log.refresh_from_db()
+        self.assertEqual(log.status, MessageStatusChoices.SENT)
+        self.assertEqual(log.payload_data["content_hash"], digest)
+        self.assertNotIn("html", log.payload_data)
+        self.assertTrue(upload.call_args.kwargs["file_obj"].getvalue().startswith(b"%PDF"))
+        self.assertEqual(send.call_args.args[1], "9876543210")
+        self.assertEqual(send.call_args.args[-2:], (upload.return_value, filename))
+
+    def test_estimate_cooldown_tracks_recipient_and_content(self):
+        from Billing.tests.helpers import create_test_cart, create_test_variant
+        from cart.models import CartItem
+
+        self.grant(["cart.view_cart"])
+        cart = create_test_cart(user=self.user)
+        item = CartItem.objects.create(cart=cart, product_variant=create_test_variant(), quantity=1, price=125)
+        url = reverse("report:send_estimate", args=[cart.pk])
+        phone = {"phone": "9876543210"}
+        self.assertEqual(self.client.post(url, phone).status_code, 200)
+        first = MessageLog.objects.get()
+        item.quantity = 2
+        item.save()
+        self.assertEqual(self.client.post(url, phone).status_code, 409)
+        self.assertEqual(self.client.post(url, {"phone": "9876543211"}).status_code, 200)
+        first.status = MessageStatusChoices.SENT
+        first.save()
+        self.assertEqual(self.client.post(url, phone).status_code, 200)
+        revised = MessageLog.objects.first()
+        revised.status = MessageStatusChoices.SENT
+        revised.save()
+        self.assertEqual(self.client.post(url, phone).status_code, 409)
+        MessageLog.objects.filter(pk=revised.pk).update(updated_at=timezone.now() - timedelta(seconds=61))
+        self.assertEqual(self.client.post(url, phone).status_code, 200)
+
+    def test_estimate_assets_resolve_from_source_and_collected_files(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from weasyprint.urls import fetch
+        from report.views import EstimateAssetFetcher
+
+        with fetch(EstimateAssetFetcher(), "file:///static/styles/A5.css") as response:
+            self.assertIn(b"@page", response.read())
+        with TemporaryDirectory() as root, self.settings(
+            STATIC_ROOT=root, STATIC_URL="https://cdn.example.com/assets/"
+        ):
+            Path(root, "collected.css").write_bytes(b"body {}")
+            with fetch(EstimateAssetFetcher(), "https://cdn.example.com/assets/collected.css?v=1") as response:
+                self.assertEqual(response.read(), b"body {}")

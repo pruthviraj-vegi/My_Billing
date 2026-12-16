@@ -13,6 +13,7 @@ from customer.models import Payment
 from invoice.models import Invoice
 from notification.models import MessageLog, MessageStatusChoices
 from notification.services import notify
+from report.views import pdf_from_html
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ def send_customer_message_task(self, log_id):
 
     Supported message types:
       - 'statement': Generates statement PDF and sends WhatsApp template.
+      - 'estimate': Sends a cart snapshot to a manually entered number.
       - 'invoice': Generates invoice PDF and sends WhatsApp template.
       - 'balance': Sends balance details template.
       - 'payment': Sends payment receipt text template.
@@ -50,6 +52,7 @@ def send_customer_message_task(self, log_id):
 
     mtype = log.message_type
     customer = log.customer
+    recipient = f"customer {customer.name} ({log.phone_number})" if customer else log.phone_number
 
     try:
         log.status = MessageStatusChoices.PROCESSING
@@ -73,6 +76,21 @@ def send_customer_message_task(self, log_id):
                 },
                 pdf_data["url"],
                 pdf_data["filename"],
+            )
+
+        elif mtype == "estimate":
+            if "url" not in payload:
+                url = pdf_from_html(payload["html"], "ESTIMATE", upload_to_r2=True)
+                if not url:
+                    raise RuntimeError("Could not upload estimate PDF")
+                # Keep the same document across delivery retries.
+                del payload["html"]
+                payload["url"] = url
+                log.save(update_fields=["payload_data"])
+            response = send_template(
+                None, log.phone_number, settings.WA_INVOICE_TEMPLATE,
+                {"customer_name": "Customer", "invoice_number": f"Estimate #{payload['cart_id']}"},
+                payload["url"], f"Estimate-{payload['cart_id']}.pdf",
             )
 
         elif mtype == "invoice":
@@ -131,14 +149,14 @@ def send_customer_message_task(self, log_id):
         if response and response.get("success") is True:
             log.status = MessageStatusChoices.SENT
             log.error_message = ""
-            log.save(update_fields=["status", "error_message"])
+            log.save(update_fields=["status", "error_message", "updated_at"])
 
             if log.user:
                 notify(
                     user=log.user,
                     notification_type=f"{mtype}_sent",
                     title=f"{mtype.title()} Sent Successfully",
-                    message=f"{mtype.title()} sent to customer {customer.name} ({log.phone_number}).",
+                    message=f"{mtype.title()} sent to {recipient}.",
                     linked_object=customer,
                 )
             logger.info("MessageLog %s (%s) completed successfully.", log_id, mtype)
@@ -173,6 +191,6 @@ def send_customer_message_task(self, log_id):
                 user=log.user,
                 notification_type=f"{mtype}_failed",
                 title=f"{mtype.title()} Delivery Failed",
-                message=f"Could not send {mtype} to {customer.name}. Reason: {str(exc)[:200]}",
+                message=f"Could not send {mtype} to {recipient}. Reason: {str(exc)[:200]}",
                 linked_object=customer,
             )

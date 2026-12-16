@@ -1,18 +1,24 @@
 """Views for handling customer statement, invoice, payment, and balance sending via Celery broker."""
 
+import hashlib
 import logging
+import re
 
 from django.db import transaction
+from django.db.models import Prefetch
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.views.decorators.http import require_POST
 
 from base.decorators import required_permission
 from base.getDates import getDates
 from base.utility import resolve_user
+from cart.models import Cart, CartItem
 from customer.models import Customer, Payment
 from invoice.models import Invoice
 from notification.models import MessageLog, MessageStatusChoices
 from notification.tasks import send_customer_message_task
+from report.views import _render_pdf_html
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +35,46 @@ def _dispatch_message_task(log):
             log.save(update_fields=["status", "error_message"])
 
     transaction.on_commit(_enqueue)
+
+
+@required_permission("cart.view_cart")
+@require_POST
+def send_estimate(request, pk):
+    """Freeze the open cart before checkout can change or delete it."""
+    phone = re.sub(r"[ -]", "", request.POST.get("phone", "").strip())
+    match = re.fullmatch(r"(?:[+]?91)?([6-9][0-9]{9})", phone)
+    if not match:
+        return JsonResponse({"success": False, "message": "Enter a valid Indian mobile number."}, status=400)
+    phone = match[1]
+    items = CartItem.objects.select_related(
+        "product_variant__product__uom", "product_variant__size", "product_variant__color"
+    )
+    with transaction.atomic():
+        cart = get_object_or_404(
+            Cart.objects.select_for_update().prefetch_related(Prefetch("cart_items", queryset=items)),
+            pk=pk, status=Cart.CartStatus.OPEN,
+        )
+        if not cart.cart_items.exists():
+            return JsonResponse({"success": False, "message": "Add items to the cart first."}, status=400)
+        html = _render_pdf_html(
+            "estimate.html", {"details": cart, "values": cart.cart_items.all()}, "ESTIMATE"
+        )
+        digest = hashlib.sha256(html.encode()).hexdigest()
+        if MessageLog.is_duplicate_in_flight(
+            None, "estimate", phone_number=phone, payload_data__cart_id=pk,
+            content_hash=digest,
+        ):
+            return JsonResponse({"success": False, "message": "Estimate already queued or recently sent."}, status=409)
+
+        log = MessageLog.objects.create(
+            user=request.user, message_type="estimate", phone_number=phone,
+            payload_data={"cart_id": pk, "html": html, "content_hash": digest},
+        )
+        _dispatch_message_task(log)
+
+    if log.status == MessageStatusChoices.FAILED:
+        return JsonResponse({"success": False, "message": "Could not queue estimate."}, status=503)
+    return JsonResponse({"success": True, "message": "Estimate queued for WhatsApp.", "log_id": log.pk})
 
 
 @required_permission("invoice.view_invoice")
